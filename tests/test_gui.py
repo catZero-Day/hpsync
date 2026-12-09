@@ -465,7 +465,14 @@ COURS_DEMO = [
 ]
 
 
-def test_la_page_des_cours_est_un_tableau_avec_seances_labos_et_genre(ouvrir, app):
+@pytest.fixture
+def app_labos(app):
+    app.data = {"filter": {"labo_minutes": 240}}  # l'étudiant a choisi de repérer les labos
+    return app
+
+
+def test_la_page_des_cours_est_un_tableau_avec_seances_labos_et_genre(ouvrir, app_labos):
+    app = app_labos
     fen = ouvrir(app)
     fen._remplir_cours(COURS_DEMO)
     assert list(fen.cases) == ["a", "b"]
@@ -483,8 +490,8 @@ def _clic(fen, cle, colonne):
     return fen._clic_cours(SimpleNamespace(x=5, y=5, x_root=5, y_root=5))
 
 
-def test_un_clic_sur_la_case_coche_ou_decoche_la_ligne(ouvrir, app):
-    fen = ouvrir(app)
+def test_un_clic_sur_la_case_coche_ou_decoche_la_ligne(ouvrir, app_labos):
+    fen = ouvrir(app_labos)
     fen._remplir_cours(COURS_DEMO)
     assert _clic(fen, "a", "#1") == "break" and fen.cases["a"].get() is False
     fen.table_mes_cours.item.assert_called_with("a", values=("\u2610", "Réseaux", 5, 2, "14/12", "Cours  \u25be", ""), tags=("decoche",))
@@ -493,8 +500,8 @@ def test_un_clic_sur_la_case_coche_ou_decoche_la_ligne(ouvrir, app):
     assert _clic(fen, "a", "#2") is None  # le nom n'est pas cliquable
 
 
-def test_un_clic_sur_le_genre_ouvre_le_menu_et_le_choix_est_pris_en_compte(ouvrir, app):
-    fen = ouvrir(app)
+def test_un_clic_sur_le_genre_ouvre_le_menu_et_le_choix_est_pris_en_compte(ouvrir, app_labos):
+    fen = ouvrir(app_labos)
     fen._remplir_cours(COURS_DEMO)
     assert _clic(fen, "a", "#6") == "break"
     gui.tk.Menu.return_value.tk_popup.assert_called_once()
@@ -503,8 +510,25 @@ def test_un_clic_sur_le_genre_ouvre_le_menu_et_le_choix_est_pris_en_compte(ouvri
     assert fen.table_mes_cours.item.call_args.kwargs["values"][5] == "Cours sans labo  \u25be"
 
 
-def test_tout_decocher_met_le_tableau_a_jour(ouvrir, app):
+def test_sans_reperage_des_labos_la_page_n_en_parle_pas(ouvrir, app):
     fen = ouvrir(app)
+    assert fen.labos is False and gui.SANS_LABO not in fen.genres_possibles
+    assert [c[0] for c in gui.colonnes_cours(False)] == ["suivi", "nom", "seances", "prochaine", "genre", "vide"]
+    assert "labos" in [c[0] for c in gui.colonnes_cours(True)]
+    fen._remplir_cours(COURS_DEMO)
+    fen.table_mes_cours.insert.assert_any_call("", "end", iid="a", values=("\u2611", "Réseaux", 5, "14/12", "Cours  \u25be", ""), tags=())
+    assert _clic(fen, "a", "#5") == "break"  # sans la colonne des labos, le genre est la 5e colonne
+    assert _clic(fen, "a", "#6") is None
+    assert "labos" not in fen.stat_tuiles and {"avenir", "semaine", "examen"} <= set(fen.stat_tuiles)
+
+
+def test_avec_reperage_des_labos_la_page_les_montre(ouvrir, app_labos):
+    fen = ouvrir(app_labos)
+    assert fen.labos is True and gui.SANS_LABO in fen.genres_possibles and "labos" in fen.stat_tuiles
+
+
+def test_tout_decocher_met_le_tableau_a_jour(ouvrir, app_labos):
+    fen = ouvrir(app_labos)
     fen._remplir_cours(COURS_DEMO)
     fen._tout(False)
     assert not any(v.get() for v in fen.cases.values())

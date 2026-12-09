@@ -5,7 +5,9 @@ from . import clean
 from .parse import plain
 
 
-DUREE_LABO = 240  # minutes, par défaut : un laboratoire est un bloc de 4 h (filter.labo_minutes, 0 = aucun)
+# Détecter les laboratoires est un choix de l'étudiant (filter.labo_minutes, 0 = jamais) : d'un établissement à
+# l'autre, un bloc de 4 h peut être de la théorie. 240 est la valeur habituelle, à choisir soi-même.
+DUREE_LABO = 240
 TOLERANCE_LABO = 5
 
 
@@ -37,7 +39,7 @@ def est_labo(ev, cfg=None):
         return False
     if (ev.fields.get("type") or "").strip().lower() != "cours":
         return False
-    duree = DUREE_LABO if cfg is None else cfg.labo_minutes
+    duree = DUREE_LABO if cfg is None else cfg.labo_minutes  # sans config : la valeur habituelle, pour les essais
     minutes = (ev.end - ev.start).total_seconds() / 60
     if not duree or abs(minutes - duree) > TOLERANCE_LABO:
         return False

@@ -39,10 +39,12 @@ exclude = []
 # Ces deux listes corrigent ce classement, par clé de matière (comme include).
 # evenements = ["XX-AA101-A101"]
 # cours = ["Mentorat"]
-# Cours où aucune séance de 4 h n'est un laboratoire (séminaire, CTF...).
-# sans_labo = ["XX-AA101-A101"]
-# Durée d'un laboratoire en minutes (240 par défaut), 0 = aucune séance n'est un laboratoire.
+# Repérer les laboratoires : une séance de type "Cours" qui dure exactement ce nombre de minutes
+# (240 = 4 h) compte comme un laboratoire dans les statistiques. Désactivé par défaut (0), car
+# d'un établissement à l'autre un bloc de 4 h peut aussi être de la théorie.
 # labo_minutes = 240
+# Avec labo_minutes : les cours où aucune séance de cette durée n'est un laboratoire (séminaire...).
+# sans_labo = ["XX-AA101-A101"]
 
 # Séances à ignorer : un cours en plusieurs groupes dont vous n'êtes que dans l'un.
 # Le mot est cherché en entier, sans accents ni majuscules, dans tout le texte de la séance

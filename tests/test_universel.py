@@ -93,10 +93,21 @@ def test_un_cours_n_est_pas_un_examen():
     assert not stats.est_examen(seance("Algèbre", type_=""))
 
 
+def test_aucun_laboratoire_n_est_repere_par_defaut():
+    """Dans un autre établissement, un bloc de 4 h peut être de la théorie : c'est à l'étudiant de le demander."""
+    quatre_heures = seance("Réseaux", heures=4)
+    cfg = config.from_dict(URL)
+    assert cfg.labo_minutes == 0 and not courses.est_labo(quatre_heures, cfg)
+    assert stats.genre(quatre_heures, cfg, False) == "Cours"
+    (ligne,) = courses.inventory([quatre_heures], cfg)
+    assert ligne["labos"] == 0
+    assert stats.calculer([quatre_heures], cfg, datetime(2026, 12, 1).date())["labos"]["seances"] == 0
+
+
 def test_duree_d_un_laboratoire_se_regle_et_se_desactive():
     quatre_heures = seance("Réseaux", heures=4)
     trois_heures = seance("Réseaux", jour=15, heures=3)
-    assert courses.est_labo(quatre_heures, config.from_dict(URL)) and courses.est_labo(quatre_heures)
+    assert courses.est_labo(quatre_heures, config.from_dict({**URL, "filter": {"labo_minutes": 240}}))
     sans = config.from_dict({**URL, "filter": {"labo_minutes": 0}})
     assert not courses.est_labo(quatre_heures, sans)
     trois = config.from_dict({**URL, "filter": {"labo_minutes": 180}})

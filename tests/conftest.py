@@ -50,7 +50,7 @@ def faire_cfg(**extra):
         "caldav": {"url": "https://dav.example.test", "username": "etu", "calendar": "Horaire"},
         "subjects": [{"codes": ["XX-RS102-R102A", "XX-SY102-R102X"], "name": "Réseaux avancés"}],
         "names": {"XX-PR101-P101": "Programmation"},
-        "filter": {"exclude": ["XX-LG201-AL1", "XX-LG202-NL1"]},
+        "filter": {"exclude": ["XX-LG201-AL1", "XX-LG202-NL1"], "labo_minutes": 240},  # le produit, lui, ne repère aucun labo par défaut
     }
     for section, valeurs in extra.items():
         if isinstance(valeurs, dict):

@@ -457,15 +457,17 @@ GRAPH_L = 300
 ZEBRE = "#f1f3f8"
 SURVOL = "#dce6f7"
 PASSE_FOND = "#e4e8f0"
-COLONNES_COURS = [
-    ("suivi", "Suivi", 5, "center", False),
-    ("nom", "Matière", 24, "w", False),
-    ("seances", "Séances", 8, "e", False),
-    ("labos", "Labos", 6, "e", False),
-    ("prochaine", "Prochaine", 9, "center", False),
-    ("genre", "Genre", 16, "w", False),
-    ("vide", "", 1, "w", True),
-]
+def colonnes_cours(labos):
+    """La colonne des laboratoires n'existe que si l'étudiant a choisi de les repérer (filter.labo_minutes)."""
+    return [
+        ("suivi", "Suivi", 5, "center", False),
+        ("nom", "Matière", 24, "w", False),
+        ("seances", "Séances", 8, "e", False),
+        *([("labos", "Labos", 6, "e", False)] if labos else []),
+        ("prochaine", "Prochaine", 9, "center", False),
+        ("genre", "Genre", 16, "w", False),
+        ("vide", "", 1, "w", True),
+    ]
 
 
 def jour_court(jour):
@@ -585,6 +587,9 @@ class Fenetre:
         self.auto_texte = ""
         self.tuiles = {}
         self.stat_tuiles = {}
+        self.labos = bool(app.data.get("filter", {}).get("labo_minutes"))  # repérage des labos choisi dans la config
+        self.genres_possibles = GENRES if self.labos else [g for g in GENRES if g != SANS_LABO]
+        self.col_genre = "#6" if self.labos else "#5"
         self.stat_resume = tk.StringVar()
 
         self.racine.columnconfigure(1, weight=1)
@@ -850,7 +855,7 @@ class Fenetre:
         ttk.Button(barre, text="Tout cocher", command=lambda: self._tout(True)).pack(side="left", padx=(0, 8))
         ttk.Button(barre, text="Tout décocher", command=lambda: self._tout(False)).pack(side="left")
 
-        cadre, self.table_mes_cours = self._tableau(p, COLONNES_COURS)
+        cadre, self.table_mes_cours = self._tableau(p, colonnes_cours(self.labos))
         cadre.grid(row=3, column=0, sticky="nsew")
         table = self.table_mes_cours
         table.configure(selectmode="browse")
@@ -911,7 +916,8 @@ class Fenetre:
         tk.Label(hero, textvariable=self.hero[2], bg=FOND_TUILE, fg=GRIS, anchor="w").pack(fill="x", pady=(4, 0))
         tuiles = ttk.Frame(vue)
         tuiles.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(10, 0))
-        for i, (nom, titre) in enumerate((("avenir", "À venir"), ("semaine", "Cette semaine"), ("labos", "Labos"), ("examen", "Examens"))):
+        titres = (("avenir", "À venir"), ("semaine", "Cette semaine"), *((("labos", "Labos"),) if self.labos else ()), ("examen", "Examens"))
+        for i, (nom, titre) in enumerate(titres):
             self.stat_tuiles[nom] = self._tuile(tuiles, i, titre)
         self.libres_texte = tk.StringVar()
         ttk.Label(vue, textvariable=self.libres_texte, style="Sous.TLabel", justify="left", wraplength=900).grid(row=2, column=0, columnspan=2, sticky="w", pady=(14, 0))
@@ -1006,9 +1012,10 @@ class Fenetre:
         self.stat_tuiles["avenir"][1].set(h(st["heures_a_venir"]))
         self.stat_tuiles["semaine"][0].set(h(st["cette_semaine"]))
         self.stat_tuiles["semaine"][1].set(f"moy. {h(st['moyenne_semaine'])}")
-        labos = st["labos"]
-        self.stat_tuiles["labos"][0].set(texte_seances(labos["seances"]) if labos["seances"] else "aucun")
-        self.stat_tuiles["labos"][1].set(f"{_nombre(labos['heures'])} h" if labos["seances"] else "")
+        if "labos" in self.stat_tuiles:
+            labos = st["labos"]
+            self.stat_tuiles["labos"][0].set(texte_seances(labos["seances"]) if labos["seances"] else "aucun")
+            self.stat_tuiles["labos"][1].set(f"{_nombre(labos['heures'])} h" if labos["seances"] else "")
         examens = st["examens"]
         self.stat_tuiles["examen"][0].set(f"{len(examens)} à venir" if examens else "aucun")
         self.stat_tuiles["examen"][1].set(f"dès le {_fr(examens[0]['date'])[:5]}" if examens else "")
@@ -1650,7 +1657,7 @@ class Fenetre:
             "\u2611" if self.cases[cle].get() else "\u2610",
             c["nom"] + ("   (nouveau)" if c.get("nouveau") else ""),
             c.get("seances", ""),
-            c.get("labos") or "",
+            *((c.get("labos") or "",) if self.labos else ()),
             f"{prochaine:%d/%m}" if prochaine else "",
             self.genres[cle].get() + "  \u25be",
         )
@@ -1696,9 +1703,9 @@ class Fenetre:
         if colonne == "#1":
             self._basculer_cours(cle)
             return "break"
-        if colonne == "#6":
+        if colonne == self.col_genre:
             menu = tk.Menu(self.racine, tearoff=False)
-            for genre in GENRES:
+            for genre in self.genres_possibles:
                 menu.add_command(label=genre, command=lambda g=genre: self._choisir_genre(cle, g))
             menu.tk_popup(event.x_root, event.y_root)
             return "break"

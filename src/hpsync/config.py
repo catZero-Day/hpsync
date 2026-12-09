@@ -36,7 +36,7 @@ class Config:
     as_event: set = field(default_factory=set)  # matières que l'étudiant range parmi les événements
     as_course: set = field(default_factory=set)  # matières sans code que l'étudiant range parmi les cours
     no_labs: set = field(default_factory=set)  # cours où aucune séance n'est comptée comme laboratoire
-    labo_minutes: int = 240  # durée d'un laboratoire, 0 = aucune séance n'est comptée comme laboratoire
+    labo_minutes: int = 0  # durée d'un laboratoire, 0 (par défaut) = aucune séance n'est comptée comme laboratoire
     manual: list = field(default_factory=list)
     ignorer: list = field(default_factory=list)  # règles : séances à ignorer selon un mot (un groupe, par exemple)
     notif: dict = field(default_factory=dict)
@@ -149,7 +149,7 @@ def from_dict(data, digest=""):
     no_labs = {group_of.get(c, c) for c in _liste(flt.get("sans_labo", []), "filter.sans_labo")}
     if as_event & as_course:
         raise HpError(f"classé à la fois cours et événement : {', '.join(sorted(as_event & as_course))}")
-    labo_minutes = flt.get("labo_minutes", 240)
+    labo_minutes = flt.get("labo_minutes", 0)
     if isinstance(labo_minutes, bool) or not isinstance(labo_minutes, int) or not 0 <= labo_minutes <= 1440:
         raise HpError("filter.labo_minutes doit être un nombre de minutes entre 0 et 1440 (0 = aucun laboratoire)")
 
