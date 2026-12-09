@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hpsync"
+version = "0.1.0"
+description = "Nettoie et synchronise un horaire HyperPlanning (iCal)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "icalendar>=6",
+    "caldav>=1.3",
+    "keyring>=24",
+    "platformdirs>=3",
+    "sv-ttk>=2",  # thème moderne de la fenêtre (facultatif au lancement : sans lui, thème de base)
+    "tzdata; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+hpsync = "hpsync.cli:main"
+
+[project.gui-scripts]
+hpsync-gui = "hpsync.gui:main"  # lanceur sans console sous Windows
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+hpsync = ["img/*.png"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

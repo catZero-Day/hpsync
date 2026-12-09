@@ -1,0 +1,10 @@
+config.toml
+state*.json
+*.ics
+!tests/fixtures/*.ics
+.venv/
+__pycache__/
+*.egg-info/
+build/
+dist/
+.pytest_cache/

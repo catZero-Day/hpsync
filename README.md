@@ -1,0 +1,109 @@
+# hpsync
+
+Récupère l'horaire HyperPlanning (flux iCal), le nettoie et le met dans un agenda
+ou dans un fichier `.ics`. Tout tourne sur votre ordinateur, sans serveur.
+
+## Installation
+
+Python 3.11 ou plus récent.
+
+```
+pipx install git+https://github.com/catZero-Day/hpsync
+```
+
+Windows : installez Python depuis python.org (cochez "Add python.exe to PATH"), puis
+dans PowerShell :
+
+```
+py -m pip install --user pipx
+py -m pipx ensurepath
+```
+
+Rouvrez PowerShell et lancez la commande `pipx install` ci-dessus.
+
+Linux : la fenêtre demande tkinter (`sudo apt install python3-tk`). Pour les bulles
+de notification : `sudo apt install libnotify-bin`.
+
+## Récupérer son lien
+
+1. Connectez-vous à https://horaires.henallux.be/hp/
+2. Dans l'emploi du temps, cliquez sur l'icône `.ical` :
+
+   ![Icône .ical](docs/img/etape1-icone-ical.png)
+
+3. Dans "Synchroniser l'emploi du temps", cliquez sur "Copier l'adresse" :
+
+   ![Copier l'adresse](docs/img/etape2-copier-adresse.png)
+
+Le lien contient `icalsecurise=`. C'est un secret : ne le publiez pas.
+
+## Utilisation
+
+```
+hpsync gui
+```
+
+La fenêtre demande le lien, les cours suivis et l'agenda, puis s'ouvre sur l'accueil.
+Sous Windows, `hpsync-gui` ouvre la fenêtre sans console.
+
+En ligne de commande :
+
+```
+hpsync init       # configuration pas à pas
+hpsync courses    # liste les matières du flux
+hpsync export     # écrit un fichier .ics
+hpsync sync       # met à jour un agenda CalDAV
+hpsync run        # lance le mode choisi dans la config
+```
+
+Options : `--config FICHIER`, `--dry-run` (n'écrit rien), `-v`, et `--force` pour `sync`.
+
+Le mode `sync` fonctionne avec un agenda CalDAV (iCloud, Nextcloud, Fastmail...). Créez
+un agenda vide dédié, avec un mot de passe d'application. Google Agenda et Outlook.com
+n'acceptent pas ce mot de passe : utilisez `export` et importez le fichier.
+
+## Configuration
+
+Le fichier `config.toml` est créé par `hpsync init` ou par la fenêtre. Un exemple
+commenté se trouve dans `config.example.toml`.
+
+Les matières suivies sont listées par code dans la section `[filter]`. Une matière
+qui a un code différent pour le cours et l'examen se regroupe avec `[[subjects]]`.
+Une séance absente de votre horaire s'ajoute avec `[[manual]]` ou depuis la page
+"Cours ajoutés".
+
+## Mise à jour automatique
+
+```
+hpsync auto on --every 6h
+hpsync auto status
+hpsync auto off
+```
+
+Durées : `5m` à `59m`, `1h` à `23h`, `1j` à `7j`. La tâche lance `hpsync run`
+(timer systemd sous Linux, launchd sous macOS, planificateur de tâches sous Windows).
+
+## Alertes
+
+Un cours déplacé, ajouté ou supprimé peut déclencher une bulle sur le bureau et un mail.
+Le mail passe uniquement par Gmail (mot de passe d'application) et part vers votre
+adresse Gmail ou henallux.be. Réglages dans la page "Alertes".
+
+## Sécurité
+
+- Les mots de passe sont rangés dans le trousseau du système, pas dans la config.
+- Les identifiants d'événements sont remplacés par une empreinte : le nom de l'étudiant
+  n'est ni écrit dans le fichier exporté ni dans l'agenda.
+- Seuls les événements créés par hpsync sont supprimés de l'agenda.
+- Aucune télémétrie. Les seuls appels réseau vont à HyperPlanning et au serveur CalDAV.
+
+## Tests
+
+```
+pip install -e ".[test]"
+pytest
+```
+
+## Licence
+
+MIT.

@@ -1,0 +1,609 @@
+import os
+from argparse import Namespace
+from datetime import date
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import keyring.errors
+import pytest
+
+from hpsync import activite, config, feed, gui
+from hpsync.errors import HpError
+
+from conftest import FIXTURES
+
+LIEN = "https://hp.example.test/ical?icalsecurise=FAUXJETON"
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    brut = (FIXTURES / "feed_anonymise.ics").read_bytes()
+    monkeypatch.setattr(feed, "fetch", lambda url, **kw: (brut, {}))
+    return gui.Appli(tmp_path / "config.toml")
+
+
+def installer(app, tmp_path, exclure=("XX-LG201-AL1", "XX-LG202-NL1")):
+    """Installation complète en mode fichier, comme l'assistant."""
+    gui.charger_flux(app, LIEN)
+    gui.choisir_cours(app, exclure)
+    gui.enregistrer_agenda(app, {"cible": "fichier", "fichier": str(tmp_path / "horaire.ics")})
+
+
+def test_charger_liste_les_cours_sans_renvoyer_le_lien(app):
+    lignes = gui.charger_flux(app, LIEN)
+    assert "FAUXJETON" not in str(lignes)
+    assert {"Programmation", "Allemand", "Néerlandais"} <= {c["nom"] for c in lignes}
+    # cours et examen du même nom : une seule ligne
+    assert sum(c["nom"] == "Réseaux" for c in lignes) == 1
+    assert not app.configuree
+
+
+def test_lien_http_ou_vide_refuse(app):
+    with pytest.raises(HpError, match="https"):
+        gui.charger_flux(app, "http://hp.example.test/x")
+    with pytest.raises(HpError, match="https"):
+        gui.charger_flux(app, "")
+
+
+def test_installation_puis_lancer(app, tmp_path):
+    installer(app, tmp_path)
+    assert app.configuree
+    texte = app.chemin.read_text(encoding="utf-8")
+    assert 'exclude = ["XX-LG201-AL1", "XX-LG202-NL1"]' in texte and 'cible = "fichier"' in texte
+    if os.name == "posix":
+        assert app.chemin.stat().st_mode & 0o077 == 0
+    simule = gui.lancer(app, True)
+    assert "FAUXJETON" not in simule and not (tmp_path / "horaire.ics").exists()
+    assert "événements écrits" in gui.lancer(app, False)
+    assert "Allemand" not in (tmp_path / "horaire.ics").read_text()
+
+
+def test_choisir_cours_refuse_zero_ou_inconnu(app):
+    lignes = gui.charger_flux(app, LIEN)
+    with pytest.raises(HpError, match="au moins un"):
+        gui.choisir_cours(app, [c["key"] for c in lignes])
+    with pytest.raises(HpError, match="inconnue"):
+        gui.choisir_cours(app, ["../x"])
+
+
+def test_agenda_avant_les_cours_refuse(app):
+    gui.charger_flux(app, LIEN)
+    with pytest.raises(HpError, match="cours"):
+        gui.enregistrer_agenda(app, {"cible": "fichier"})
+
+
+def test_reouverture_restaure_les_choix_et_signale_les_nouveaux(app, tmp_path, monkeypatch):
+    installer(app, tmp_path)
+    reouvert = gui.Appli(app.chemin)
+    assert reouvert.configuree
+    lignes = {c["key"]: c for c in gui.charger_flux(reouvert)}
+    assert lignes["XX-LG201-AL1"]["coche"] is False and lignes["XX-PR101-P101"]["coche"] is True
+    assert not any(c["nouveau"] for c in lignes.values())
+    # un cours apparu depuis : coché et marqué nouveau
+    reouvert.data["filter"]["include"].remove("XX-SM301-S301")
+    lignes = {c["key"]: c for c in gui.charger_flux(reouvert)}
+    assert lignes["XX-SM301-S301"]["nouveau"] and lignes["XX-SM301-S301"]["coche"]
+
+
+def test_modifier_les_cours_apres_installation(app, tmp_path):
+    installer(app, tmp_path)
+    gui.charger_flux(app)
+    gui.choisir_cours(app, ["XX-LG201-AL1", "XX-LG202-NL1", "XX-SM301-S301"])
+    assert "XX-SM301-S301" in app.chemin.read_text()
+    assert "XX-SM301-S301" in config.load(app.chemin).exclude
+
+
+def test_changer_de_lien_garde_le_reste(app, tmp_path):
+    installer(app, tmp_path)
+    gui.enregistrer_lien(app, "https://autre.example.test/ical?icalsecurise=AUTRE")
+    texte = app.chemin.read_text()
+    assert "AUTRE" in texte and "FAUXJETON" not in texte and 'exclude = ["XX-LG201-AL1"' in texte
+
+
+def test_sync_sans_agenda_refuse(app):
+    gui.charger_flux(app, LIEN)
+    gui.choisir_cours(app, [])  # aucun cours exclu
+    dav = {"url": "https://d.example.test", "username": "u", "calendar": "", "password": "x"}
+    with pytest.raises(HpError, match="agenda"):
+        gui.enregistrer_agenda(app, {"cible": "caldav", "caldav": dav})
+    assert not app.chemin.exists()
+
+
+def test_apple_utilise_icloud_et_le_trousseau(app, monkeypatch):
+    rangé = {}
+    monkeypatch.setattr(config, "store_password", lambda cfg, mdp: rangé.update(url=cfg.caldav_url, mdp=mdp))
+    gui.charger_flux(app, LIEN)
+    gui.choisir_cours(app, [])
+    gui.enregistrer_agenda(app, {"cible": "apple", "caldav": {"username": "etu@example.test", "calendar": "Horaire", "password": "mdp-test"}})
+    assert rangé == {"url": gui.ICLOUD, "mdp": "mdp-test"}
+    assert "mdp-test" not in app.chemin.read_text()
+    assert config.load(app.chemin).mode == "sync"
+
+
+def test_mot_de_passe_vide_garde_l_ancien_pour_le_meme_compte(app, monkeypatch):
+    monkeypatch.setattr(config, "store_password", lambda cfg, mdp: None)
+    gui.charger_flux(app, LIEN)
+    gui.choisir_cours(app, [])
+    dav = {"username": "etu@example.test", "calendar": "Horaire", "password": "mdp-test"}
+    gui.enregistrer_agenda(app, {"cible": "apple", "caldav": dav})
+    gui.enregistrer_agenda(app, {"cible": "apple", "caldav": {**dav, "calendar": "Autre", "password": ""}})
+    assert 'calendar = "Autre"' in app.chemin.read_text()
+    with pytest.raises(HpError, match="Mot de passe"):
+        gui.enregistrer_agenda(app, {"cible": "apple", "caldav": {**dav, "username": "autre@example.test", "password": ""}})
+
+
+def test_trousseau_indisponible_demande_l_accord(app, monkeypatch):
+    def refuse(cfg, mdp):
+        raise keyring.errors.NoKeyringError()
+
+    monkeypatch.setattr(config, "store_password", refuse)
+    gui.charger_flux(app, LIEN)
+    gui.choisir_cours(app, [])
+    corps = {"cible": "apple", "caldav": {"username": "etu@example.test", "calendar": "Horaire", "password": "mdp-test"}}
+    with pytest.raises(gui.TrousseauIndisponible):
+        gui.enregistrer_agenda(app, corps)
+    assert not app.chemin.exists()
+    corps["caldav"]["dans_config"] = True
+    gui.enregistrer_agenda(app, corps)
+    assert 'password = "mdp-test"' in app.chemin.read_text()
+
+
+def test_lancer_masque_les_erreurs_dans_la_sortie(app):
+    app.chemin.write_text("pas du toml [")
+    assert "erreur" in gui.lancer(app, False)
+
+
+def test_images_d_aide_presentes():
+    for nom in ("etape1.png", "etape2.png"):
+        assert (gui.IMAGES / nom).read_bytes().startswith(b"\x89PNG")
+
+
+def test_sans_tkinter_message_clair(monkeypatch):
+    monkeypatch.setattr(gui, "tk", None)
+    with pytest.raises(HpError, match="python3-tk"):
+        gui.run(Namespace(config=None))
+
+
+# la fenêtre avec un faux tkinter : vérifie le code et les enchaînements, pas l'affichage
+
+class FauxVar:
+    def __init__(self, value=""):
+        self.value = value
+
+    def get(self):
+        return self.value
+
+    def set(self, value):
+        self.value = value
+
+
+@pytest.fixture
+def ouvrir(monkeypatch):
+    faux_tk = MagicMock()
+    faux_tk.StringVar = FauxVar
+    faux_tk.BooleanVar = FauxVar
+    faux_tk.TclError = type("TclError", (Exception,), {})
+    faux_tk.Tk.return_value.winfo_screenwidth.return_value = 1920
+    faux_tk.Tk.return_value.winfo_screenheight.return_value = 1080
+    messagebox = MagicMock()
+    monkeypatch.setattr(gui, "sv_ttk", None, raising=False)
+    for nom, valeur in (("tk", faux_tk), ("ttk", MagicMock()), ("filedialog", MagicMock()), ("messagebox", messagebox), ("tkfont", MagicMock())):
+        monkeypatch.setattr(gui, nom, valeur, raising=False)
+
+    def construire(app):
+        fen = gui.Fenetre(app)
+
+        def direct(travail, suite, sur_erreur=None):
+            try:
+                resultat = travail()
+            except HpError as e:
+                if not (sur_erreur and sur_erreur(e)):
+                    messagebox.showerror("hpsync", str(e))
+                return
+            suite(resultat)
+
+        monkeypatch.setattr(fen, "_en_fond", direct)
+        fen.messagebox = messagebox
+        return fen
+
+    return construire
+
+
+def test_fenetre_premiere_installation(ouvrir, app, tmp_path):
+    fen = ouvrir(app)
+    assert fen.page == "lien"
+    fen.lien.set(LIEN)
+    fen._valider_lien()
+    assert fen.page == "cours" and len(fen.cases) == 6
+
+    fen.cases["XX-LG201-AL1"].set(False)
+    fen.cases["XX-LG202-NL1"].set(False)
+    fen._valider_cours()
+    assert fen.page == "agenda"
+
+    fen.cible.set("fichier")
+    fen.fichier.set(str(tmp_path / "horaire.ics"))
+    fen._valider_agenda()
+    assert fen.page == "accueil" and app.configuree and fen.lien.get() == ""
+
+    fen._lancer(False)
+    assert "événements écrits" in fen.sortie.insert.call_args.args[1]
+    assert "Allemand" not in (tmp_path / "horaire.ics").read_text()
+
+
+def test_fenetre_refuse_zero_cours(ouvrir, app):
+    fen = ouvrir(app)
+    fen.lien.set(LIEN)
+    fen._valider_lien()
+    fen._tout(False)
+    fen._valider_cours()
+    assert fen.page == "cours"
+    fen.messagebox.showinfo.assert_called_once()
+
+
+def test_fenetre_lien_invalide_affiche_l_erreur(ouvrir, app):
+    fen = ouvrir(app)
+    fen.lien.set("http://pas-https.example.test/x")
+    fen._valider_lien()
+    assert fen.page == "lien"
+    fen.messagebox.showerror.assert_called_once()
+
+
+def test_fenetre_deja_configuree_s_ouvre_sur_l_accueil_et_modifie_les_cours(ouvrir, app, tmp_path):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    assert fen.page == "accueil" and "Fichier" in fen.resume.get()
+    fen._aller("cours")  # charge les cours avec le lien déjà enregistré
+    assert fen.cases["XX-LG201-AL1"].get() is False and fen.cases["XX-PR101-P101"].get() is True
+    fen.cases["XX-SM301-S301"].set(False)
+    fen._valider_cours()
+    assert fen.page == "cours" and fen.message.get() == "Enregistré."
+    assert "XX-SM301-S301" in config.load(app.chemin).exclude
+
+
+def test_fenetre_trousseau_indisponible_propose_la_config(ouvrir, app, monkeypatch):
+    monkeypatch.setattr(config, "store_password", lambda cfg, mdp: (_ for _ in ()).throw(keyring.errors.NoKeyringError()))
+    fen = ouvrir(app)
+    fen.lien.set(LIEN)
+    fen._valider_lien()
+    fen._valider_cours()
+    fen.cible.set("apple")
+    fen.utilisateur.set("etu@example.test")
+    fen.agenda.set("Horaire")
+    fen.mdp.set("mdp-test")
+    fen.messagebox.askyesno.return_value = True
+    fen._valider_agenda()
+    fen.messagebox.askyesno.assert_called_once()
+    assert fen.page == "accueil" and 'password = "mdp-test"' in app.chemin.read_text()
+
+
+def test_fenetre_active_la_mise_a_jour_automatique(ouvrir, app, tmp_path, monkeypatch):
+    appels = []
+    monkeypatch.setattr(gui.auto, "activer", lambda chemin, minutes: appels.append(minutes))
+    monkeypatch.setattr(gui.auto, "desactiver", lambda: appels.clear())
+    monkeypatch.setattr(gui.auto, "etat", lambda: appels[-1] if appels else None)
+    monkeypatch.setattr(config, "store_password", lambda cfg, mdp: None)
+    gui.charger_flux(app, LIEN)
+    gui.choisir_cours(app, [])
+    gui.enregistrer_agenda(app, {"cible": "apple", "caldav": {"username": "etu@example.test", "calendar": "Horaire", "password": "x"}})
+    fen = ouvrir(gui.Appli(app.chemin))
+    assert fen.auto_statut.get() == "Désactivée"
+    fen.freq.set("Toutes les 2 heures")
+    fen.auto_actif.set(True)
+    fen._auto_basculer()
+    assert appels == [120] and fen.auto_statut.get() == "Activée, toutes les 2 heures"
+    fen.auto_actif.set(False)
+    fen._auto_basculer()
+    assert fen.auto_statut.get() == "Désactivée"
+
+
+def test_fenetre_ajoute_modifie_et_supprime_une_seance(ouvrir, app, tmp_path):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    saisie = {"name": "Programmation 3", "date": "14/12/2026", "start": "08:15", "end": "10:15", "location": "", "teacher": ""}
+    fen._enregistrer_manuel(None, saisie)
+    assert fen.message.get() == "Enregistré." and len(fen.app.data["manual"]) == 1
+    fen._enregistrer_manuel(None, {**saisie, "end": "07:00"})  # refusé, rien ne change
+    fen.messagebox.showerror.assert_called_once()
+    assert len(fen.app.data["manual"]) == 1
+    fen._enregistrer_manuel(0, {**saisie, "name": "Programmation 3 bis"})
+    assert fen.app.data["manual"][0]["name"] == "Programmation 3 bis"
+    fen.table.selection.return_value = ("0",)
+    fen.messagebox.askyesno.return_value = True
+    fen._supprimer_manuel()
+    assert fen.app.data["manual"] == [] and "manual" not in app.chemin.read_text()
+
+
+def test_fenetre_enchaine_les_seances_du_meme_cours(ouvrir, app, tmp_path, monkeypatch):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    rouvert = []
+    monkeypatch.setattr(fen, "_dialogue_manuel", lambda index, reprise=None: rouvert.append((index, reprise)))
+    saisie = {"name": "Réseaux", "date": "14/12/2026", "start": "08:15", "end": "10:15", "location": "A.2.01", "teacher": "Moreels"}
+    fen._enregistrer_manuel(None, saisie, suite=True)
+    # tout est gardé pour la séance suivante, sauf la date
+    assert rouvert == [(None, {"name": "Réseaux", "start": "08:15", "end": "10:15", "location": "A.2.01", "teacher": "Moreels"})]
+    fen._enregistrer_manuel(None, {**saisie, "date": "21/12/2026", "end": "07:00"}, suite=True)  # refusée : on ne rouvre pas
+    assert len(rouvert) == 1 and len(fen.app.data["manual"]) == 1
+
+
+def test_fenetre_page_alertes(ouvrir, app, tmp_path, monkeypatch, alertes_isolees):
+    from hpsync import notify
+
+    installer(app, tmp_path)
+    monkeypatch.setattr(notify.keyring, "set_password", lambda *a: None)
+    fen = ouvrir(gui.Appli(app.chemin))
+    fen._maj_alertes()
+    assert fen.al_bulle.get() is True and fen.al_mail.get() is False
+    fen.al_mail.set(True)
+    fen.al_user.set("etu.exemple@gmail.com")
+    fen.al_mdp.set("secret")
+    assert "Gardé ensuite" in (fen._maj_info_mdp() or fen.al_mdp_info.get())
+    fen._valider_alertes()
+    assert "Laissez vide pour le garder" in fen.al_mdp_info.get()
+    assert fen.message.get() == "Enregistré." and fen.al_mdp.get() == ""
+    notif = config.load(app.chemin).notif
+    assert (notif["smtp_serveur"], notif["smtp_port"], notif["mail_a"]) == ("smtp.gmail.com", 587, "etu.exemple@gmail.com")
+    fen.al_user.set("etu@example.test")  # pas Gmail : refusé, la config ne bouge pas
+    fen._valider_alertes()
+    fen.messagebox.showerror.assert_called()
+    assert config.load(app.chemin).notif["smtp_utilisateur"] == "etu.exemple@gmail.com"
+    fen.al_user.set("etu.exemple@gmail.com")
+    fen._essai_mail()
+    assert fen.message.get().startswith("Mail de test envoyé à etu.exemple@gmail.com")
+    assert alertes_isolees["mails"]
+    fen._essai_bulle()
+    assert fen.message.get().startswith("Test envoyé") and alertes_isolees["bulles"][0][1] == "Test de notification"
+
+
+def test_les_lignes_des_tableaux_sont_plus_hautes_que_la_police(ouvrir, app, tmp_path):
+    installer(app, tmp_path)
+    gui.tkfont.nametofont.return_value.copy.return_value.metrics.return_value = 22  # hauteur d'une ligne de texte
+    ouvrir(gui.Appli(app.chemin))
+    appels = [c for c in gui.ttk.Style.return_value.configure.call_args_list if c.args and c.args[0] == "Treeview" and "rowheight" in c.kwargs]
+    assert appels and appels[0].kwargs["rowheight"] >= 22 + 12  # sinon le texte est coupé, comme sur la capture
+
+
+# tableau de bord, statistiques, liste des cours
+
+
+def test_statistiques_de_la_fenetre_utilisent_la_config(app, tmp_path):
+    installer(app, tmp_path)
+    st = gui.statistiques(app, date(2026, 12, 1))
+    assert st["seances"] == 6  # Allemand et Néerlandais décochés à l'installation
+
+
+def test_la_liste_du_flux_porte_le_nombre_de_seances(app):
+    lignes = gui.charger_flux(app, LIEN)
+    reseaux = next(c for c in lignes if c["nom"] == "Réseaux")
+    assert reseaux["seances"] == 2 and reseaux["evenement"] is False  # un cours avec un code n'est jamais une activité
+    assert [c["seances"] for c in lignes] == sorted((c["seances"] for c in lignes), reverse=True)
+
+
+def test_tableau_de_bord_sans_historique(app, tmp_path):
+    installer(app, tmp_path)
+    t = gui.tableau_de_bord(app)
+    assert t["derniere"] == "jamais" and t["passages"] == "0" and t["dernier_changement"] == "aucun"
+    options = dict(t["options"])
+    assert options["Bulle"] == "activée" and options["Mail"] == "désactivée"
+    assert options["Cours suivis"] == str(len(app.data["filter"]["include"]))
+    assert "Mise à jour auto" not in options  # mode fichier : pas de tâche de fond
+
+
+def test_tableau_de_bord_apres_des_passages(app, tmp_path):
+    installer(app, tmp_path)
+    activite.enregistrer("export", {"etat": "ok", "crees": 1, "modifies": 2, "supprimes": 0})
+    activite.enregistrer("export", {"etat": "erreur", "message": "lien refusé"})
+    t = gui.tableau_de_bord(app)
+    assert t["passages"] == "2" and t["erreurs"] == 1 and t["changements"] == "3"
+    assert t["etat"] == "Échec" and t["detail"] == "lien refusé" and t["derniere"] == "à l'instant"
+    assert t["dernier_changement"] == "à l'instant"
+
+
+def test_options_du_tableau_en_mode_agenda(app, tmp_path):
+    app.data = {
+        "feed": {"url": LIEN},
+        "output": {"mode": "sync", "cible": "apple"},
+        "caldav": {"calendar": "Horaire"},
+        "filter": {"include": ["a", "b"]},
+        "notify": {"bulle": True, "son": False, "mail": True, "smtp_utilisateur": "moi@gmail.com", "mail_a": "moi@henallux.be"},
+        "manual": [{}],
+    }
+    options = dict(gui.tableau_de_bord(app, "toutes les 5 minutes")["options"])
+    assert options["Mise à jour auto"] == "toutes les 5 minutes"
+    assert options["Son"] == "désactivé"
+    assert options["Mail"] == "activée, vers moi@henallux.be"
+    assert options["Destination"] == 'Calendrier Apple, agenda "Horaire"'
+    assert options["Séances ajoutées"] == "1"
+    assert dict(gui.tableau_de_bord(app)["options"])["Mise à jour auto"] == "désactivée"
+
+
+def test_la_fenetre_a_un_onglet_statistiques(ouvrir, app, tmp_path):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    fen.page = "accueil"
+    fen._maj_nav()
+    assert list(fen.nav) == ["accueil", "cours", "stats", "manuel", "alertes", "agenda", "lien"]
+    assert "stats" in fen.pages
+
+
+def test_page_statistiques_charge_puis_remplit(ouvrir, app, tmp_path):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    fen.graph_avancement.winfo_width.return_value = 400
+    assert fen.app.events is None
+    fen._aller("stats")
+    assert fen.app.events is not None
+    assert fen.stat_resume.get().startswith("6 séances au total, 12 h, 4 cours")
+    assert fen.stat_tuiles["examen"][0].get() == "2 à venir" and fen.stat_tuiles["examen"][1].get() == "dès le 17/12"
+    assert fen.stat_tuiles["avenir"][0].get().endswith("séances")
+    assert fen.donnees_graphes["avancement"] and fen.libres_texte.get().startswith("Jours de semaine sans cours")
+
+
+def test_actualiser_les_statistiques_recharge_l_horaire(ouvrir, app, tmp_path, monkeypatch):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    fen.graph_avancement.winfo_width.return_value = 400
+    appels = []
+    monkeypatch.setattr(gui, "charger_evenements", lambda a: appels.append(1) or setattr(a, "events", []))
+    fen._charger_stats(True)
+    assert appels == [1] and fen.stat_resume.get().startswith("0 séance au total")
+
+
+def test_tableau_de_bord_de_la_fenetre_se_met_a_jour_apres_un_passage(ouvrir, app, tmp_path):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    assert fen.tuiles["derniere"][0].get() == "jamais" and fen.tuiles["passages"][0].get() == "0"
+    fen._lancer(False)
+    assert fen.tuiles["passages"][0].get() == "1"
+    assert fen.tuiles["derniere"][0].get() == "à l'instant"
+    assert "Première synchronisation" in fen.tuiles["derniere"][1].get() or "Mise à jour réussie" in fen.tuiles["derniere"][1].get()
+
+
+COURS_DEMO = [
+    {"key": "a", "nom": "Réseaux", "coche": True, "nouveau": False, "seances": 5, "labos": 2, "evenement": False, "prochaine": date(2026, 12, 14)},
+    {"key": "b", "nom": "Soirée", "coche": False, "nouveau": True, "seances": 1, "evenement": True, "prochaine": None},
+]
+
+
+def test_la_page_des_cours_est_un_tableau_avec_seances_labos_et_genre(ouvrir, app):
+    fen = ouvrir(app)
+    fen._remplir_cours(COURS_DEMO)
+    assert list(fen.cases) == ["a", "b"]
+    table = fen.table_mes_cours
+    table.insert.assert_any_call("", "end", iid="a", values=("\u2611", "Réseaux", 5, 2, "14/12", "Cours  \u25be", ""), tags=())
+    table.insert.assert_any_call("", "end", iid="b", values=("\u2610", "Soirée   (nouveau)", 1, "", "", "Événement  \u25be", ""), tags=("alterne", "decoche"))
+    assert {k: v.get() for k, v in fen.genres.items()} == {"a": "Cours", "b": "Événement"}
+
+
+def _clic(fen, cle, colonne):
+    table = fen.table_mes_cours
+    table.identify_region.return_value = "cell"
+    table.identify_row.return_value = cle
+    table.identify_column.return_value = colonne
+    return fen._clic_cours(SimpleNamespace(x=5, y=5, x_root=5, y_root=5))
+
+
+def test_un_clic_sur_la_case_coche_ou_decoche_la_ligne(ouvrir, app):
+    fen = ouvrir(app)
+    fen._remplir_cours(COURS_DEMO)
+    assert _clic(fen, "a", "#1") == "break" and fen.cases["a"].get() is False
+    fen.table_mes_cours.item.assert_called_with("a", values=("\u2610", "Réseaux", 5, 2, "14/12", "Cours  \u25be", ""), tags=("decoche",))
+    _clic(fen, "a", "#1")
+    assert fen.cases["a"].get() is True
+    assert _clic(fen, "a", "#2") is None  # le nom n'est pas cliquable
+
+
+def test_un_clic_sur_le_genre_ouvre_le_menu_et_le_choix_est_pris_en_compte(ouvrir, app):
+    fen = ouvrir(app)
+    fen._remplir_cours(COURS_DEMO)
+    assert _clic(fen, "a", "#6") == "break"
+    gui.tk.Menu.return_value.tk_popup.assert_called_once()
+    fen._choisir_genre("a", gui.SANS_LABO)
+    assert fen.genres["a"].get() == gui.SANS_LABO
+    assert fen.table_mes_cours.item.call_args.kwargs["values"][5] == "Cours sans labo  \u25be"
+
+
+def test_tout_decocher_met_le_tableau_a_jour(ouvrir, app):
+    fen = ouvrir(app)
+    fen._remplir_cours(COURS_DEMO)
+    fen._tout(False)
+    assert not any(v.get() for v in fen.cases.values())
+    fen.table_mes_cours.insert.assert_any_call("", "end", iid="a", values=("\u2610", "Réseaux", 5, 2, "14/12", "Cours  \u25be", ""), tags=("decoche",))
+
+
+def test_la_ligne_survolee_est_surlignee_puis_retablie(ouvrir, app):
+    fen = ouvrir(app)
+    fen._remplir_cours(COURS_DEMO)
+    fen.table_mes_cours.identify_row.return_value = "b"
+    fen._survol_cours(SimpleNamespace(x=1, y=1))
+    assert fen.survol == "b" and "survol" in fen.table_mes_cours.item.call_args.kwargs["tags"]
+    fen._survol_cours(None)
+    assert fen.survol is None and "survol" not in fen.table_mes_cours.item.call_args.kwargs["tags"]
+
+
+def test_choisir_cours_note_seulement_ce_qui_contredit_le_classement_automatique(app, tmp_path):
+    gui.charger_flux(app, LIEN)
+    assert app.defauts["XX-PR101-P101"] is False  # un code de matière : un cours
+    gui.choisir_cours(app, [], genres={"XX-PR101-P101": gui.EVENEMENT})
+    assert app.data["filter"]["evenements"] == ["XX-PR101-P101"] and "cours" not in app.data["filter"]
+    gui.choisir_cours(app, [], genres={"XX-PR101-P101": gui.COURS})
+    assert "evenements" not in app.data["filter"]
+    gui.choisir_cours(app, [], genres={"XX-PR101-P101": gui.SANS_LABO})
+    assert app.data["filter"]["sans_labo"] == ["XX-PR101-P101"] and "evenements" not in app.data["filter"]
+    gui.choisir_cours(app, [])  # None : le classement déjà enregistré est conservé
+    assert app.data["filter"]["sans_labo"] == ["XX-PR101-P101"]
+    with pytest.raises(HpError, match="inconnue"):
+        gui.choisir_cours(app, [], genres={"INCONNU": gui.COURS})
+    with pytest.raises(HpError, match="inconnue"):
+        gui.choisir_cours(app, [], genres={"XX-PR101-P101": "Autre"})
+
+
+def test_le_classement_est_ecrit_et_relu(app, tmp_path):
+    installer(app, tmp_path)
+    gui.choisir_cours(app, ["XX-LG201-AL1", "XX-LG202-NL1"], genres={"XX-SM301-S301": gui.EVENEMENT, "XX-PR101-P101": gui.SANS_LABO})
+    cfg = config.load(app.chemin)
+    assert cfg.as_event == {"XX-SM301-S301"} and cfg.no_labs == {"XX-PR101-P101"}
+    lignes = gui._lignes(app)
+    assert next(r for r in lignes if r["nom"] == "Séminaire")["evenement"] is True
+
+
+def test_fenetre_enregistre_le_choix_cours_ou_evenement(ouvrir, app, tmp_path):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    fen._aller("cours")
+    cle = next(k for k, v in fen.genres.items() if "SM301" in k)
+    fen.genres[cle].set("Événement")
+    fen._valider_cours()
+    assert config.load(app.chemin).as_event == {cle}
+
+
+def test_dans():
+    assert gui.dans(5, True) == "en cours" and gui.dans(25) == "dans 25 min" and gui.dans(185) == "dans 3 h 05"
+    assert gui.dans(24 * 60) == "dans 1 jour" and gui.dans(4 * 24 * 60 + 30) == "dans 4 jours"
+
+
+def test_avancement_dessine_sans_donnees_et_avec_donnees():
+    canevas = MagicMock()
+    gui.avancement(canevas, [])
+    assert not canevas.create_rectangle.called
+    gui.avancement(canevas, [{"nom": "Algo", "heures": 8.0, "faites": 4.0, "pct": 50}], 800)
+    assert any("4 / 8 h   50 %" in str(c) for c in canevas.create_text.call_args_list)
+    canevas.configure.assert_called_with(height=50)
+
+
+def test_nettete_windows_ne_fait_rien_ailleurs_et_ne_plante_pas(monkeypatch):
+    monkeypatch.setattr(gui.sys, "platform", "linux")
+    gui.nettete_windows()
+    monkeypatch.setattr(gui.sys, "platform", "win32")  # sans ctypes.windll (Linux) : l'erreur est absorbée
+    gui.nettete_windows()
+
+
+def test_console_tolerante_remplace_au_lieu_de_planter(capsys):
+    from hpsync import cli
+
+    class Etroit:
+        def reconfigure(self, **kw):
+            self.kw = kw
+
+    faux = Etroit()
+    import sys
+
+    ancien = sys.stdout
+    sys.stdout = faux
+    try:
+        cli.console_tolerante()
+    finally:
+        sys.stdout = ancien
+    assert faux.kw == {"errors": "replace"}
+
+
+def test_lanceur_sans_console_affiche_l_erreur_dans_une_boite(ouvrir, monkeypatch):  # `ouvrir` met en place le faux tkinter
+    def echec(args):
+        raise HpError("pas d'affichage")
+
+    monkeypatch.setattr(gui, "run", echec)
+    assert gui.main() == 1
+    gui.messagebox.showerror.assert_called_once_with("hpsync", "pas d'affichage")
+    monkeypatch.setattr(gui, "run", lambda args: None)
+    assert gui.main() == 0

@@ -1,0 +1,173 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Exemple//HyperPlanning//FR
+X-WR-CALDESC:Horaire de Etudiant EXEMPLE né le 01/01/2000
+X-WR-CALNAME:Etudiant EXEMPLE (01/01/2000)
+BEGIN:VEVENT
+SUMMARY:XX-PR101-P101 - Programmation - EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-C
+ D2-1A-G1\, EC-EF3-2A-G1 - Théorie
+DTSTART:20261211T081500Z
+DTEND:20261211T101500Z
+DTSTAMP:20261201T080000Z
+UID:Cours-1001-1-Etudiant_Exemple-Index-Education
+CATEGORIES:Cours
+DESCRIPTION:Matière : XX-PR101-P101 - Programmation\nEnseignant(s) : DUPO
+ NT Jean\nPromotion(s) : EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2-1A-G1\, EC-EF
+ 3-2A-G1\nRegroupement(s) : GROUPE A\, GROUPE B\nTD : TD1\nSalle(s) : IE-A.
+ 1.01 (IE-L.115) - 36 pl.\nMémo : Théorie\nType : Cours
+LOCATION:IE-A.1.01 (IE-L.115) - 36 pl.
+X-ALT-DESC;FMTTYPE=text/html:<html><body>Matière : XX-PR101-P101 - Progra
+ mmation<br>Enseignant(s) : DUPONT Jean<br>Promotion(s) : EC-AB1-1A-G1, EC-
+ AB1-1A-G2, EC-CD2-1A-G1, EC-EF3-2A-G1<br>Regroupement(s) : GROUPE A, GROUP
+ E B<br>TD : TD1<br>Salle(s) : IE-A.1.01 (IE-L.115) - 36 pl.<br>Mémo : Th
+ éorie<br>Type : Cours</body></html>
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:XX-RS102-R102A - Réseaux - EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2-1
+ A-G1\, EC-EF3-2A-G1 - Cours
+DTSTART:20261211T121500Z
+DTEND:20261211T141500Z
+DTSTAMP:20261201T080000Z
+UID:Cours-1002-2-Etudiant_Exemple-Index-Education
+CATEGORIES:Cours
+DESCRIPTION:Matière : XX-RS102-R102A - Réseaux\nEnseignant(s) : MARTIN C
+ laire\, DURAND Paul-Henri\nPromotion(s) : EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC
+ -CD2-1A-G1\, EC-EF3-2A-G1\nRegroupement(s) : GROUPE A\, GROUPE B\nTD : TD1
+ \nSalle(s) : IE-B.2.03 - 24 pl.\, IE-A.1.01 (IE-L.115) - 36 pl.\nMémo : 
+ \nType : Cours
+LOCATION:IE-B.2.03 - 24 pl.\, IE-A.1.01 (IE-L.115) - 36 pl.
+X-ALT-DESC;FMTTYPE=text/html:<html><body>Matière : XX-RS102-R102A - Rése
+ aux<br>Enseignant(s) : MARTIN Claire, DURAND Paul-Henri<br>Promotion(s) : 
+ EC-AB1-1A-G1, EC-AB1-1A-G2, EC-CD2-1A-G1, EC-EF3-2A-G1<br>Regroupement(s) 
+ : GROUPE A, GROUPE B<br>TD : TD1<br>Salle(s) : IE-B.2.03 - 24 pl., IE-A.1.
+ 01 (IE-L.115) - 36 pl.<br>Mémo : <br>Type : Cours</body></html>
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:XX-LG201-AL1 - Allemand - EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2-1A-
+ G1\, EC-EF3-2A-G1 - Cours
+DTSTART:20261214T081500Z
+DTEND:20261214T101500Z
+DTSTAMP:20261201T080000Z
+UID:Cours-1003-3-Etudiant_Exemple-Index-Education
+CATEGORIES:Cours
+DESCRIPTION:Matière : XX-LG201-AL1 - Allemand\nEnseignant(s) : SCHMIDT An
+ na\nPromotion(s) : EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2-1A-G1\, EC-EF3-2A-
+ G1\nRegroupement(s) : GROUPE A\, GROUPE B\nTD : TD1\nSalle(s) : IE-C.0.10 
+ - 20 pl.\nMémo : \nType : Cours
+LOCATION:IE-C.0.10 - 20 pl.
+X-ALT-DESC;FMTTYPE=text/html:<html><body>Matière : XX-LG201-AL1 - Alleman
+ d<br>Enseignant(s) : SCHMIDT Anna<br>Promotion(s) : EC-AB1-1A-G1, EC-AB1-1
+ A-G2, EC-CD2-1A-G1, EC-EF3-2A-G1<br>Regroupement(s) : GROUPE A, GROUPE B<b
+ r>TD : TD1<br>Salle(s) : IE-C.0.10 - 20 pl.<br>Mémo : <br>Type : Cours</b
+ ody></html>
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:XX-LG202-NL1 - Néerlandais - EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2
+ -1A-G1\, EC-EF3-2A-G1 - Cours
+DTSTART:20261214T101500Z
+DTEND:20261214T121500Z
+DTSTAMP:20261201T080000Z
+UID:Cours-1004-4-Etudiant_Exemple-Index-Education
+CATEGORIES:Cours
+DESCRIPTION:Matière : XX-LG202-NL1 - Néerlandais\nEnseignant(s) : DE VRI
+ ES Pieter\nPromotion(s) : EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2-1A-G1\, EC-
+ EF3-2A-G1\nRegroupement(s) : GROUPE A\, GROUPE B\nTD : TD1\nSalle(s) : IE-
+ C.0.11 - 20 pl.\nMémo : \nType : Cours
+LOCATION:IE-C.0.11 - 20 pl.
+X-ALT-DESC;FMTTYPE=text/html:<html><body>Matière : XX-LG202-NL1 - Néerla
+ ndais<br>Enseignant(s) : DE VRIES Pieter<br>Promotion(s) : EC-AB1-1A-G1, E
+ C-AB1-1A-G2, EC-CD2-1A-G1, EC-EF3-2A-G1<br>Regroupement(s) : GROUPE A, GRO
+ UPE B<br>TD : TD1<br>Salle(s) : IE-C.0.11 - 20 pl.<br>Mémo : <br>Type : C
+ ours</body></html>
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:XX-PR101-P101 - Programmation - EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-C
+ D2-1A-G1\, EC-EF3-2A-G1 - Capsule vidéo
+DTSTART:20261215T090000Z
+DTEND:20261215T100000Z
+DTSTAMP:20261201T080000Z
+UID:Cours-1005-5-Etudiant_Exemple-Index-Education
+CATEGORIES:Cours
+DESCRIPTION:Matière : XX-PR101-P101 - Programmation\nEnseignant(s) : DUPO
+ NT Jean\nPromotion(s) : EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2-1A-G1\, EC-EF
+ 3-2A-G1\nRegroupement(s) : GROUPE A\, GROUPE B\nTD : TD1\nSalle(s) : \nMé
+ mo : Capsule vidéo\nType : Asynchrone
+LOCATION:
+X-ALT-DESC;FMTTYPE=text/html:<html><body>Matière : XX-PR101-P101 - Progra
+ mmation<br>Enseignant(s) : DUPONT Jean<br>Promotion(s) : EC-AB1-1A-G1, EC-
+ AB1-1A-G2, EC-CD2-1A-G1, EC-EF3-2A-G1<br>Regroupement(s) : GROUPE A, GROUP
+ E B<br>TD : TD1<br>Salle(s) : <br>Mémo : Capsule vidéo<br>Type : Asynchr
+ one</body></html>
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:XX-SM301-S301 - Séminaire - EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2-
+ 1A-G1\, EC-EF3-2A-G1 - CTF
+DTSTART:20261216T121000Z
+DTEND:20261216T151000Z
+DTSTAMP:20261201T080000Z
+UID:Cours-1006-6-Etudiant_Exemple-Index-Education
+CATEGORIES:Cours
+DESCRIPTION:Matière : XX-SM301-S301 - Séminaire\nEnseignant(s) : LEROY S
+ ophie\nPromotion(s) : EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2-1A-G1\, EC-EF3-
+ 2A-G1\nRegroupement(s) : GROUPE A\, GROUPE B\nTD : TD1\nSalle(s) : Auditoi
+ re principal - 120 pl.\nMémo : CTF\nType : Cours
+LOCATION:Auditoire principal - 120 pl.
+X-ALT-DESC;FMTTYPE=text/html:<html><body>Matière : XX-SM301-S301 - Sémin
+ aire<br>Enseignant(s) : LEROY Sophie<br>Promotion(s) : EC-AB1-1A-G1, EC-AB
+ 1-1A-G2, EC-CD2-1A-G1, EC-EF3-2A-G1<br>Regroupement(s) : GROUPE A, GROUPE 
+ B<br>TD : TD1<br>Salle(s) : Auditoire principal - 120 pl.<br>Mémo : CTF<b
+ r>Type : Cours</body></html>
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:XX-SY102-R102X - Réseaux - EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2-1
+ A-G1\, EC-EF3-2A-G1 - Examen écrit
+DTSTART:20261217T080000Z
+DTEND:20261217T110000Z
+DTSTAMP:20261201T080000Z
+UID:Cours-1007-7-Etudiant_Exemple-Index-Education
+CATEGORIES:Cours
+DESCRIPTION:Matière : XX-SY102-R102X - Réseaux\nEnseignant(s) : MARTIN C
+ laire\nPromotion(s) : EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2-1A-G1\, EC-EF3-
+ 2A-G1\nRegroupement(s) : GROUPE A\, GROUPE B\nTD : TD1\nSalle(s) : IE-A.2.
+ 05 - 40 pl.\nMémo : \nType : Examen écrit
+LOCATION:IE-A.2.05 - 40 pl.
+X-ALT-DESC;FMTTYPE=text/html:<html><body>Matière : XX-SY102-R102X - Rése
+ aux<br>Enseignant(s) : MARTIN Claire<br>Promotion(s) : EC-AB1-1A-G1, EC-AB
+ 1-1A-G2, EC-CD2-1A-G1, EC-EF3-2A-G1<br>Regroupement(s) : GROUPE A, GROUPE 
+ B<br>TD : TD1<br>Salle(s) : IE-A.2.05 - 40 pl.<br>Mémo : <br>Type : Exame
+ n écrit</body></html>
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:XX-PJ401-J401 - Projet - EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2-1A-G
+ 1\, EC-EF3-2A-G1 - Examen oral
+DTSTART:20261218T130000Z
+DTEND:20261218T140000Z
+DTSTAMP:20261201T080000Z
+UID:Cours-1008-8-Etudiant_Exemple-Index-Education
+CATEGORIES:Cours
+DESCRIPTION:Matière : XX-PJ401-J401 - Projet\nEnseignant(s) : BERNARD Luc
+ \nPromotion(s) : EC-AB1-1A-G1\, EC-AB1-1A-G2\, EC-CD2-1A-G1\, EC-EF3-2A-G1
+ \nRegroupement(s) : GROUPE A\, GROUPE B\nTD : TD1\nSalle(s) : IE-D.1.02 - 
+ 12 pl.\nMémo : \nType : Examen oral
+LOCATION:IE-D.1.02 - 12 pl.
+X-ALT-DESC;FMTTYPE=text/html:<html><body>Matière : XX-PJ401-J401 - Projet
+ <br>Enseignant(s) : BERNARD Luc<br>Promotion(s) : EC-AB1-1A-G1, EC-AB1-1A-
+ G2, EC-CD2-1A-G1, EC-EF3-2A-G1<br>Regroupement(s) : GROUPE A, GROUPE B<br>
+ TD : TD1<br>Salle(s) : IE-D.1.02 - 12 pl.<br>Mémo : <br>Type : Examen ora
+ l</body></html>
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Férié
+DTSTART;VALUE=DATE:20261225
+DTEND;VALUE=DATE:20261226
+DTSTAMP:20261201T080000Z
+UID:Ferie-2001-Etudiant_Exemple-Index-Education
+END:VEVENT
+BEGIN:VEVENT
+SUMMARY:Vacances
+DTSTART;VALUE=DATE:20261228
+DTEND;VALUE=DATE:20261229
+DTSTAMP:20261201T080000Z
+UID:Ferie-2002-Etudiant_Exemple-Index-Education
+END:VEVENT
+END:VCALENDAR

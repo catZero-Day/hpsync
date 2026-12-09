@@ -1,0 +1,2 @@
+class HpError(Exception):
+    pass

@@ -1,0 +1,62 @@
+# Copiez ce fichier vers config.toml (ou lancez "hpsync init", qui le fait pour vous).
+# Ne le partagez jamais : les liens ci-dessous sont des secrets.
+
+# Votre lien iCal personnel HyperPlanning. Le paramètre icalsecurise est le jeton.
+[feed]
+url = "https://exemple.invalid/Telechargements/ical/Edt.ics?version=0&icalsecurise=VOTRE_JETON"
+
+[output]
+mode = "export"            # "export" (fichier .ics) ou "sync" (agenda CalDAV)
+file = "horaire.ics"       # mode export : fichier écrit
+name = "Horaire"           # nom de l'agenda dans le .ics
+# color = "#2E86C1"        # optionnel, aucune couleur par défaut
+# timezone = "Europe/Brussels"   # fuseau pour l'affichage des logs, vide = celui du système
+
+# Mode sync seulement. L'agenda doit exister et lui seul est modifié.
+[caldav]
+# url = "https://serveur.exemple.invalid"
+# username = "vous@exemple.invalid"
+# calendar = "Horaire HENALLUX"   # obligatoire, un agenda dédié
+# Mot de passe d'application : de préférence dans le trousseau (hpsync init s'en charge).
+# À défaut seulement : password = "..."  (et chmod 600 sur ce fichier)
+
+# Noms courts. Clé = code de la matière dans HyperPlanning (voir "hpsync courses").
+[names]
+# "XX-AA101-B101" = "Programmation"
+
+# Une matière qui a des codes différents pour le cours et pour l'examen.
+# Le premier code représente le groupe dans [filter].
+# [[subjects]]
+# codes = ["XX-AA102-C102A", "XX-BB102-D102X"]
+# name = "Réseaux avancés"
+
+# Classement des matières, par code. Une matière absente des deux listes est
+# incluse et signalée à chaque lancement jusqu'à ce que vous la classiez.
+[filter]
+include = []
+exclude = []
+# Cours ou événement ? Par défaut, une matière sans code HyperPlanning est un événement.
+# Ces deux listes corrigent ce classement, par clé de matière (comme include).
+# evenements = ["XX-AA101-A101"]
+# cours = ["Mentorat"]
+# Cours où aucune séance de 4 h n'est un laboratoire (séminaire, CTF...).
+# sans_labo = ["XX-AA101-A101"]
+
+# Une séance saisie à la main : un bloc par séance, avec sa date (pas de répétition).
+# [[manual]]
+# name = "Programmation 3"
+# date = "2026-12-14"
+# start = "08:15"
+# end = "10:15"
+# location = "D.2.05"        # facultatif
+# teacher = "Valentin"       # facultatif
+
+# Alertes quand la mise à jour automatique change votre agenda.
+# Le mail part de Gmail, vers une seule adresse Gmail ou henallux.be. Le mot de passe d'application
+# va dans le trousseau, pas dans ce fichier (la fenêtre s'en occupe).
+# [notify]
+# bulle = true
+# son = true
+# mail = false
+# smtp_utilisateur = "vous@gmail.com"
+# mail_a = "vous@student.henallux.be"   # facultatif, par défaut la même adresse
