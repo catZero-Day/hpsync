@@ -1,4 +1,5 @@
 import plistlib
+from pathlib import Path
 
 import pytest
 
@@ -8,8 +9,11 @@ from hpsync.errors import HpError
 
 @pytest.fixture
 def maison(tmp_path, monkeypatch):
-    for nom in ("HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME"):
-        monkeypatch.setenv(nom, str(tmp_path / nom.lower()))
+    # Windows ignore HOME et XDG_* : on fixe les dossiers directement, sinon les tests écrivent dans le vrai profil
+    monkeypatch.setattr(auto, "_fichier_etat", lambda: tmp_path / "donnees" / "auto.json")
+    monkeypatch.setattr(auto, "_dossier_systemd", lambda: tmp_path / "config" / "systemd" / "user")
+    monkeypatch.setattr(auto, "_plist", lambda: tmp_path / "Library" / "LaunchAgents" / "hpsync.plist")
+    monkeypatch.setattr(auto, "_journal", lambda: tmp_path / "donnees" / "auto.log")
     appels = []
 
     def faux(args, verifier=True):
@@ -47,7 +51,7 @@ def test_description():
 def test_commande_utilise_le_chemin_absolu(tmp_path):
     cmd = auto.commande("config.toml")
     assert cmd[1:5] == ["-m", "hpsync", "run", "--config"]
-    assert cmd[5].startswith("/")
+    assert Path(cmd[5]).is_absolute()
 
 
 def test_linux_ecrit_service_et_timer(maison):
