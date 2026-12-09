@@ -402,7 +402,7 @@ def test_la_fenetre_a_un_onglet_statistiques(ouvrir, app, tmp_path):
     fen = ouvrir(gui.Appli(app.chemin))
     fen.page = "accueil"
     fen._maj_nav()
-    assert list(fen.nav) == ["accueil", "cours", "groupes", "stats", "manuel", "alertes", "agenda", "lien", "maj"]
+    assert list(fen.nav) == ["accueil", "cours", "mots", "stats", "manuel", "alertes", "agenda", "apparence", "lien", "maj"]
     assert "stats" in fen.pages
 
 
@@ -665,7 +665,7 @@ def test_fenetre_lien_http_est_accepte_avec_un_avertissement(ouvrir, app):
     assert "FAUXJETON" not in str(fen.messagebox.showwarning.call_args)
 
 
-# ---- page Groupes : ignorer des séances par mot-clé
+# ---- page Mots-clés : ignorer des séances par mot-clé
 
 
 def _installee(app, tmp_path):
@@ -705,7 +705,7 @@ def test_une_regle_change_les_statistiques(app, tmp_path):
     assert apres["seances"] == avant["seances"] - 1
 
 
-def test_la_page_groupes_liste_les_regles_avec_leur_effet(ouvrir, app, tmp_path, monkeypatch):
+def test_la_page_mots_cles_liste_les_regles_avec_leur_effet(ouvrir, app, tmp_path, monkeypatch):
     _installee(app, tmp_path)
     gui.sauver_regle(app, {"mot": "Capsule vidéo", "cours": "XX-PR101-P101", "sauf_si": ""})
     gui.sauver_regle(app, {"mot": "TD1", "cours": "", "sauf_si": "Théorie"})
@@ -713,24 +713,24 @@ def test_la_page_groupes_liste_les_regles_avec_leur_effet(ouvrir, app, tmp_path,
     fen.app.events = app.events
     vus = []
     monkeypatch.setattr(fen, "_remplir_table", lambda table, lignes: vus.append(lignes))
-    fen._remplir_groupes()
+    fen._remplir_mots()
     (lignes,) = vus
     assert lignes[0][:3] == ("Capsule vidéo", "Programmation", "") and lignes[0][3] == 1
     assert lignes[1][:3] == ("TD1", "Tous les cours", "Théorie") and lignes[1][3] > 1
 
 
-def test_la_page_groupes_charge_l_horaire_si_besoin(ouvrir, app, tmp_path):
+def test_la_page_mots_cles_charge_l_horaire_si_besoin(ouvrir, app, tmp_path):
     _installee(app, tmp_path)
     fen = ouvrir(gui.Appli(app.chemin))
     assert fen.app.events is None
-    fen._aller("groupes")
-    assert fen.page == "groupes" and fen.app.events is not None
+    fen._aller("mots")
+    assert fen.page == "mots" and fen.app.events is not None
 
 
 def test_dialogue_d_une_regle_et_texte_d_apercu(ouvrir, app, tmp_path):
     _installee(app, tmp_path)
     fen = ouvrir(gui.Appli(app.chemin))
-    fen._aller("groupes")
+    fen._aller("mots")
     fen._dialogue_regle()  # s'ouvre sans erreur
     assert "Tapez un mot" in fen._texte_apercu({"mot": ""})
     assert "Aucune séance ne contient" in fen._texte_apercu({"mot": "motquinexistepas"})
@@ -743,7 +743,7 @@ def test_dialogue_d_une_regle_et_texte_d_apercu(ouvrir, app, tmp_path):
 def test_enregistrer_et_supprimer_une_regle_depuis_la_page(ouvrir, app, tmp_path):
     _installee(app, tmp_path)
     fen = ouvrir(gui.Appli(app.chemin))
-    fen._aller("groupes")
+    fen._aller("mots")
     fenetre = MagicMock()
     fen._enregistrer_regle({"mot": "", "cours": "", "sauf_si": ""}, fenetre)
     fen.messagebox.showerror.assert_called_once()
@@ -751,12 +751,12 @@ def test_enregistrer_et_supprimer_une_regle_depuis_la_page(ouvrir, app, tmp_path
     fen._enregistrer_regle({"mot": "Capsule vidéo", "cours": "XX-PR101-P101", "sauf_si": ""}, fenetre)
     fenetre.destroy.assert_called_once()
     assert len(config.load(app.chemin).ignorer) == 1 and fen.message.get() == "Enregistré."
-    fen.table_groupes = MagicMock()
-    fen.table_groupes.selection.return_value = ()
+    fen.table_mots = MagicMock()
+    fen.table_mots.selection.return_value = ()
     fen._supprimer_regle()
     fen.messagebox.showinfo.assert_called()
-    fen.table_groupes.selection.return_value = ("I001",)
-    fen.table_groupes.index.return_value = 0
+    fen.table_mots.selection.return_value = ("I001",)
+    fen.table_mots.index.return_value = 0
     fen._supprimer_regle()
     assert config.load(app.chemin).ignorer == [] and fen.message.get() == "Supprimé."
 
@@ -786,7 +786,7 @@ def test_la_barre_laterale_range_les_pages_par_section(ouvrir, app, tmp_path):
     installer(app, tmp_path)
     fen = _barre_distincte(ouvrir(gui.Appli(app.chemin)))
     fen._maj_nav()
-    assert _lignes_barre(fen) == ["accueil", "Horaire", "cours", "groupes", "manuel", "stats", "Réglages", "alertes", "agenda", "lien", "maj"]
+    assert _lignes_barre(fen) == ["accueil", "Horaire", "cours", "mots", "manuel", "stats", "Réglages", "alertes", "agenda", "apparence", "lien", "maj"]
     assert _texte_pose(fen.nav["accueil"]) == "Accueil" and _texte_pose(fen.nav["stats"]) == "Statistiques"
 
 
@@ -812,9 +812,9 @@ def test_la_page_ouverte_est_une_pastille_grise(ouvrir, app, tmp_path):
     installer(app, tmp_path)
     fen = _barre_distincte(ouvrir(gui.Appli(app.chemin)))
     fen._peindre_nav("cours", "actif")
-    assert fen.nav_cadres["cours"].configure.call_args.kwargs["bg"] == gui.LAT_ACTIF and fen.nav["cours"].configure.call_args.kwargs["bg"] == gui.LAT_ACTIF
+    assert fen.nav_cadres["cours"].configure.call_args.kwargs["bg"] == gui.C.lat_actif and fen.nav["cours"].configure.call_args.kwargs["bg"] == gui.C.lat_actif
     fen._peindre_nav("cours", "repos")
-    assert fen.nav_cadres["cours"].configure.call_args.kwargs["bg"] == gui.LATERAL
+    assert fen.nav_cadres["cours"].configure.call_args.kwargs["bg"] == gui.C.lateral
 
 
 def test_une_tuile_donne_une_valeur_et_un_detail(ouvrir, app):

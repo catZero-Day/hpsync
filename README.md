@@ -79,10 +79,10 @@ qui a un code différent pour le cours et l'examen se regroupe avec `[[subjects]
 Une séance absente de votre horaire s'ajoute avec `[[manual]]` ou depuis la page
 "Cours ajoutés".
 
-### Ignorer un groupe
+### Ignorer des séances par mot-clé
 
 Quand un cours existe en plusieurs groupes et que vous n'êtes que dans l'un d'eux, la page
-"Groupes" (ou `[[ignorer]]`) retire les séances qui contiennent un mot :
+"Mots-clés" (ou `[[ignorer]]`) retire les séances qui contiennent un mot :
 
 ```toml
 [[ignorer]]
@@ -112,6 +112,12 @@ Durées : `5m` à `59m`, `1h` à `23h`, `1j` à `7j`. La tâche lance `hpsync ru
 Un cours déplacé, ajouté ou supprimé peut déclencher une bulle sur le bureau et un mail.
 Le mail passe uniquement par Gmail (mot de passe d'application) et part vers l'adresse
 de votre choix. Réglages dans la page "Alertes".
+
+## Apparence
+
+La fenêtre est claire, sombre, ou suit l'ordinateur (réglage par défaut, vérifié toutes les
+15 secondes). Le choix se fait dans la page "Apparence". Sous Windows et macOS, la barre de
+titre garde la couleur du système.
 
 ## Sécurité
 

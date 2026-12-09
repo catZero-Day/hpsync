@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import keyring.errors
 
-from . import __version__, activite, auto, cli, clean, config, courses, init, log, maj, manual, notify, stats
+from . import __version__, activite, apparence, auto, cli, clean, config, courses, init, log, maj, manual, notify, stats
 from .errors import HpError
 
 try:
@@ -40,6 +40,7 @@ CIBLES = [
     ("fichier", "Fichier .ics"),
 ]
 NOMS_CIBLES = dict(CIBLES)
+APPARENCES = [("systeme", "Système"), ("clair", "Clair"), ("sombre", "Sombre")]
 AIDES = {
     "apple": "Créez un agenda iCloud vide et un mot de passe d'app sur appleid.apple.com.",
     "google": "Importez le fichier dans Google Agenda (Paramètres, Importer et exporter).",
@@ -47,21 +48,23 @@ AIDES = {
     "fichier": "",
 }
 
-LATERAL = "#f5f5f7"
-LAT_ACTIF = "#e2e2e8"
-LAT_SURVOL = "#ebebf0"
-LAT_TEXTE = "#1d1d1f"
-LAT_TITRE = "#86868b"  # titres de section, discrets
-BORDURE = "#e5e5ea"
-BLEU = "#0071e3"
-BLEU_FONCE = "#005bb5"
-VERT = "#248a3d"
-ORANGE = "#b25000"
-GRIS = "#6e6e73"
-TEXTE = "#1d1d1f"
-BLANC = "#ffffff"
-FOND_SV = "#fafafa"  # fond du thème clair de sv-ttk
-FOND_TUILE = "#f5f5f7"
+CLAIR = {
+    "fond": "#fafafa", "lateral": "#f5f5f7", "lat_actif": "#e2e2e8", "lat_survol": "#ebebf0", "lat_titre": "#86868b",
+    "texte": "#1d1d1f", "gris": "#6e6e73", "bordure": "#e5e5ea", "tuile": "#f5f5f7", "zebre": "#f1f3f8", "survol": "#dce6f7",
+    "passe": "#e4e8f0", "bleu": "#0071e3", "bleu_fonce": "#005bb5", "vert": "#248a3d", "orange": "#b25000",
+}
+SOMBRE = {
+    "fond": "#1c1c1c", "lateral": "#252527", "lat_actif": "#3a3a3d", "lat_survol": "#2f2f32", "lat_titre": "#8e8e93",
+    "texte": "#f5f5f7", "gris": "#98989d", "bordure": "#3a3a3c", "tuile": "#2a2a2c", "zebre": "#242426", "survol": "#2b3a55",
+    "passe": "#3a3a3d", "bleu": "#0a84ff", "bleu_fonce": "#0a6fd6", "vert": "#30d158", "orange": "#ff9f0a",
+}
+PALETTES = {"clair": CLAIR, "sombre": SOMBRE}
+C = SimpleNamespace(**CLAIR)  # la palette en cours : la fenêtre la change quand le thème change
+
+
+def choisir_palette(mode):
+    C.__dict__.update(PALETTES[mode])
+
 
 
 class TrousseauIndisponible(HpError):
@@ -209,6 +212,18 @@ def supprimer_regle(app, index):
     _ecrire_data(app, data)
 
 
+def enregistrer_apparence(app, choix):
+    """Retient le thème de la fenêtre. « Système » est le réglage par défaut : on n'écrit rien."""
+    if choix not in apparence.MODES:
+        raise HpError("apparence inconnue")
+    data = copy.deepcopy(app.data)
+    if choix == "systeme":
+        data.pop("interface", None)
+    else:
+        data["interface"] = {"theme": choix}
+    _ecrire_data(app, data)
+
+
 def enregistrer_alertes(app, corps):
     """Enregistre les réglages d'alerte. Le mot de passe du mail va dans le trousseau."""
     notif = {k: v for k, v in corps.items() if k in notify.DEFAUTS}
@@ -325,7 +340,7 @@ def enregistrer_agenda(app, corps):
         data["caldav"] = nouveau
         cfg = config.from_dict(data)
         config.require_sync(cfg)
-        mdp = str(dav.get("password", ""))
+        mdp = config.nettoyer_mdp(nouveau["url"], dav.get("password", ""))
         if not mdp and not meme_compte:
             raise HpError("Mot de passe d'application manquant.")
         if not mdp and ancien.get("password"):
@@ -443,9 +458,6 @@ HAUTEUR_MIN = 860
 LARGEUR_TABLE = LARGEUR_MIN - 270 - 80 - 40  # barre latérale, marges de la page, défilement et bordures
 GRAPH_H = 130  # hauteur de départ : le canevas prend ensuite la place disponible
 GRAPH_L = 300
-ZEBRE = "#f1f3f8"
-SURVOL = "#dce6f7"
-PASSE_FOND = "#e4e8f0"
 def colonnes_cours(labos):
     """La colonne des laboratoires n'existe que si l'étudiant a choisi de les repérer (filter.labo_minutes)."""
     return [
@@ -486,11 +498,11 @@ def avancement(canevas, lignes, largeur=None):
     for i, c in enumerate(lignes):
         y = 10 + i * pas
         nom = c["nom"] if len(c["nom"]) <= 30 else c["nom"][:29] + "\u2026"
-        canevas.create_text(0, y + 10, text=nom, anchor="w", fill=TEXTE, font="TkDefaultFont")
-        canevas.create_rectangle(gauche, y, fin, y + 20, fill=PASSE_FOND, outline="")
+        canevas.create_text(0, y + 10, text=nom, anchor="w", fill=C.texte, font="TkDefaultFont")
+        canevas.create_rectangle(gauche, y, fin, y + 20, fill=C.passe, outline="")
         if c["pct"]:
-            canevas.create_rectangle(gauche, y, gauche + (fin - gauche) * c["pct"] / 100, y + 20, fill=VERT if c["pct"] >= 100 else BLEU, outline="")
-        canevas.create_text(fin + 12, y + 10, text=f"{_nombre(c['faites'])} / {_nombre(c['heures'])} h   {c['pct']} %", anchor="w", fill=GRIS, font="TkDefaultFont")
+            canevas.create_rectangle(gauche, y, gauche + (fin - gauche) * c["pct"] / 100, y + 20, fill=C.vert if c["pct"] >= 100 else C.bleu, outline="")
+        canevas.create_text(fin + 12, y + 10, text=f"{_nombre(c['faites'])} / {_nombre(c['heures'])} h   {c['pct']} %", anchor="w", fill=C.gris, font="TkDefaultFont")
     canevas.configure(height=len(lignes) * pas + 16)
 
 
@@ -528,6 +540,8 @@ class Fenetre:
         self.racine.title("hpsync")
         self.racine.minsize(min(LARGEUR_MIN, self.racine.winfo_screenwidth()), min(HAUTEUR_MIN, self.racine.winfo_screenheight()))
         self._centrer()
+        self.themables, self.tables = [], []  # widgets tk à recolorer au changement de thème, tableaux à réétiqueter
+        self.theme = tk.StringVar(value=apparence.choix_valide(app.data.get("interface", {}).get("theme")))
         self._styles()
 
         self.lien = tk.StringVar()
@@ -570,11 +584,12 @@ class Fenetre:
         self.pages = {
             "accueil": self._page_accueil(),
             "cours": self._page_cours(),
-            "groupes": self._page_groupes(),
+            "mots": self._page_mots(),
             "stats": self._page_stats(),
             "manuel": self._page_manuel(),
             "alertes": self._page_alertes(),
             "agenda": self._page_agenda(),
+            "apparence": self._page_apparence(),
             "lien": self._page_lien(),
             "maj": self._page_maj(),
         }
@@ -585,6 +600,7 @@ class Fenetre:
         self._preremplir()
         self._maj_cible()
         self._aller("accueil" if app.configuree else "lien")
+        self.racine.after(15000, self._suivre_systeme)
         if app.illisible:
             messagebox.showwarning("hpsync", "La config existante est illisible, elle sera remplacée à l'enregistrement.")
 
@@ -598,20 +614,7 @@ class Fenetre:
 
     def _styles(self):
         s = ttk.Style()
-        moderne = False
-        if sv_ttk is not None:
-            try:
-                sv_ttk.set_theme("light")
-                moderne = True
-            except (tk.TclError, RuntimeError):
-                moderne = False
-        if not moderne:
-            try:
-                s.theme_use("clam")
-            except tk.TclError:
-                pass
-        self.fond = FOND_SV if moderne else BLANC
-        self.racine.configure(background=self.fond)
+        self._theme_ttk(s)
         taille = 10 if self.compact else 11  # petit écran : texte plus compact
         for nom in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "SunValleyBodyFont", "SunValleyCaptionFont"):
             try:
@@ -635,36 +638,101 @@ class Fenetre:
         tuile.configure(size=20, weight="bold")
         petit = base.copy()
         petit.configure(size=9, weight="bold")
+        # créées une seule fois : un widget qui garde le nom d'une police supprimée perdrait sa mise en forme
         self.polices = {"grand": grand, "gras": gras, "titre": titre, "souligne": souligne, "tableau": tableau, "entete": entete, "tuile": tuile, "petit": petit}
+        self._couleurs_ttk(s)
 
-        s.configure("Titre.TLabel", font=titre)
-        s.configure("Sous.TLabel", foreground=GRIS)
-        s.configure("Section.TLabel", font=gras)
-        s.configure("Lien.TLabel", foreground=BLEU, font=souligne)
-        s.configure("Ok.TLabel", foreground=VERT)
-        s.configure("Alerte.TLabel", foreground=ORANGE)
+    def _mode_effectif(self):
+        """clair ou sombre. Sans sv-ttk, seul le thème clair existe."""
+        return apparence.effectif(self.theme.get()) if sv_ttk is not None else "clair"
+
+    def _theme_ttk(self, s):
+        self.mode = self._mode_effectif()
+        choisir_palette(self.mode)
+        moderne = False
+        if sv_ttk is not None:
+            try:
+                sv_ttk.set_theme("dark" if self.mode == "sombre" else "light")
+                moderne = True
+            except (tk.TclError, RuntimeError):
+                moderne = False
         if not moderne:
-            s.configure(".", background=BLANC, foreground=TEXTE)
-            s.configure("TFrame", background=BLANC)
-            s.configure("TLabel", background=BLANC)
+            try:
+                s.theme_use("clam")
+            except tk.TclError:
+                pass
+        self.moderne = moderne
+        if not moderne:  # thème de base : seul le clair existe, sur fond blanc
+            self.mode = "clair"
+            choisir_palette("clair")
+            C.fond = "#ffffff"
+        self.fond = C.fond
+        self.racine.configure(background=self.fond)
+
+    def _couleurs_ttk(self, s):
+        """Les styles qui dépendent des couleurs : à refaire à chaque changement de thème (ils sont propres à chaque thème)."""
+        f = self.polices
+        s.configure("Titre.TLabel", font=f["titre"])
+        s.configure("Sous.TLabel", foreground=C.gris)
+        s.configure("Section.TLabel", font=f["gras"])
+        s.configure("Lien.TLabel", foreground=C.bleu, font=f["souligne"])
+        s.configure("Ok.TLabel", foreground=C.vert)
+        s.configure("Alerte.TLabel", foreground=C.orange)
+        if not self.moderne:
+            s.configure(".", background="#ffffff", foreground=C.texte)
+            s.configure("TFrame", background="#ffffff")
+            s.configure("TLabel", background="#ffffff")
             s.configure("TButton", padding=(16, 9))
-            s.configure("Accent.TButton", background=BLEU, foreground="#ffffff", padding=(20, 10))
+            s.configure("Accent.TButton", background=C.bleu, foreground="#ffffff", padding=(20, 10))
             s.map(
                 "Accent.TButton",
-                background=[("disabled", "#a9bfe3"), ("active", BLEU_FONCE)],
+                background=[("disabled", "#a9bfe3"), ("active", C.bleu_fonce)],
                 foreground=[("disabled", "#ffffff")],
             )
             for nom in ("TCheckbutton", "TRadiobutton"):
-                s.configure(nom, background=BLANC)
-                s.map(nom, background=[("active", BLANC)])
-            s.configure("Treeview", background=BLANC, fieldbackground=BLANC, foreground=TEXTE)
-            s.map("Treeview", background=[("selected", BLEU)], foreground=[("selected", "#ffffff")])
-            s.configure("TEntry", padding=7, fieldbackground=BLANC)
+                s.configure(nom, background="#ffffff")
+                s.map(nom, background=[("active", "#ffffff")])
+            s.configure("Treeview", background="#ffffff", fieldbackground="#ffffff", foreground=C.texte)
+            s.map("Treeview", background=[("selected", C.bleu)], foreground=[("selected", "#ffffff")])
+            s.configure("TEntry", padding=7, fieldbackground="#ffffff")
             s.configure("TCombobox", padding=6)
         # les lignes d'un tableau doivent être plus hautes que la police, sinon le texte est coupé
-        s.configure("Treeview", font=tableau, rowheight=tableau.metrics("linespace") + 14)
-        s.configure("Treeview.Heading", padding=(8, 6), font=entete)
+        s.configure("Treeview", font=f["tableau"], rowheight=f["tableau"].metrics("linespace") + 14)
+        s.configure("Treeview.Heading", padding=(8, 6), font=f["entete"])
         s.configure("Toolbutton", padding=(10, 6))
+
+    def _t(self, widget, **options):
+        """Colore un widget tk avec la palette (option -> nom de couleur) et le retient pour le recolorer au changement de thème."""
+        self.themables.append((widget, options))
+        widget.configure(**{o: getattr(C, k) for o, k in options.items()})
+        return widget
+
+    def _appliquer_theme(self):
+        """Change le thème à chaud. Sans effet si le thème affiché est déjà le bon."""
+        if self._mode_effectif() == self.mode:
+            return
+        s = ttk.Style()
+        self._theme_ttk(s)
+        self._couleurs_ttk(s)
+        for widget, options in self.themables:
+            widget.configure(**{o: getattr(C, k) for o, k in options.items()})
+        for table in self.tables:
+            self._etiquettes_table(table)
+        self._maj_nav()
+        for nom, (canevas, dessin) in self.graphes.items():
+            largeur = canevas.winfo_width()
+            dessin(canevas, self.donnees_graphes.get(nom), largeur if largeur > 1 else None)
+
+    def _suivre_systeme(self):
+        """En mode Système, la fenêtre suit l'ordinateur quand il passe du clair au sombre."""
+        if self.theme.get() == "systeme":
+            self._appliquer_theme()
+        self.racine.after(15000, self._suivre_systeme)
+
+    def _etiquettes_table(self, table):
+        table.tag_configure("alterne", background=C.zebre)
+        table.tag_configure("survol", background=C.survol)
+        table.tag_configure("decoche", foreground=C.gris)
 
     def _centrer(self):
         self.racine.update_idletasks()
@@ -673,15 +741,15 @@ class Fenetre:
         self.racine.geometry(f"{largeur}x{hauteur}+{(sw - largeur) // 2}+{(sh - hauteur) // 3}")
 
     def _lateral(self):
-        self.lateral = tk.Frame(self.racine, bg=LATERAL, width=270)
+        self.lateral = self._t(tk.Frame(self.racine, width=270), bg="lateral")
         self.lateral.grid(row=0, column=0, sticky="ns")
         self.lateral.grid_propagate(False)  # la largeur reste celle de la barre, quel que soit le texte
         self.lateral.columnconfigure(0, weight=1)
-        tk.Label(self.lateral, text="hpsync", bg=LATERAL, fg=LAT_TEXTE, font=self.polices["grand"], anchor="w").grid(row=0, column=0, sticky="ew", padx=28, pady=(30, 14))
+        self._t(tk.Label(self.lateral, text="hpsync", font=self.polices["grand"], anchor="w"), bg="lateral", fg="texte").grid(row=0, column=0, sticky="ew", padx=28, pady=(30, 14))
         self.nav, self.nav_cadres = {}, {}
-        for nom in ("accueil", "cours", "groupes", "stats", "manuel", "alertes", "agenda", "lien", "maj"):
-            cadre = tk.Frame(self.lateral, bg=LATERAL)
-            lab = tk.Label(cadre, bg=LATERAL, fg=LAT_TEXTE, anchor="w", padx=14, pady=8, font="TkDefaultFont")
+        for nom in ("accueil", "cours", "mots", "stats", "manuel", "alertes", "agenda", "apparence", "lien", "maj"):
+            cadre = tk.Frame(self.lateral, bg=C.lateral)
+            lab = self._t(tk.Label(cadre, anchor="w", padx=14, pady=8, font="TkDefaultFont"), fg="texte")  # le fond de ces deux-là suit l'état : _peindre_nav
             lab.pack(fill="x", expand=True)
             for morceau in (cadre, lab):
                 morceau.bind("<Button-1>", lambda e, n=nom: self._nav(n))
@@ -690,14 +758,14 @@ class Fenetre:
             self.nav[nom] = lab
             self.nav_cadres[nom] = cadre
         self.nav_titres = {
-            titre: tk.Label(self.lateral, text=titre, bg=LATERAL, fg=LAT_TITRE, anchor="w", padx=28, font=self.polices["petit"])
+            titre: self._t(tk.Label(self.lateral, text=titre, anchor="w", padx=28, font=self.polices["petit"]), bg="lateral", fg="lat_titre")
             for titre in ("Horaire", "Réglages", "Installation")
         }
-        tk.Frame(self.lateral, bg=BORDURE, width=1).place(relx=1.0, rely=0, relheight=1, anchor="ne")  # fin trait de séparation, créé en dernier : il reste au-dessus
+        self._t(tk.Frame(self.lateral, width=1), bg="bordure").place(relx=1.0, rely=0, relheight=1, anchor="ne")  # fin trait de séparation, créé en dernier : il reste au-dessus
 
     def _peindre_nav(self, nom, etat):
         """etat : actif (page ouverte), survol ou repos."""
-        fond = {"actif": LAT_ACTIF, "survol": LAT_SURVOL}.get(etat, LATERAL)
+        fond = {"actif": C.lat_actif, "survol": C.lat_survol}.get(etat, C.lateral)
         self.nav_cadres[nom].configure(bg=fond)
         self.nav[nom].configure(bg=fond)
 
@@ -708,12 +776,12 @@ class Fenetre:
     def _maj_nav(self):
         configuree = self.app.configuree
         sections = (
-            [(None, ["accueil"]), ("Horaire", ["cours", "groupes", "manuel", "stats"]), ("Réglages", ["alertes", "agenda", "lien", "maj"])]
+            [(None, ["accueil"]), ("Horaire", ["cours", "mots", "manuel", "stats"]), ("Réglages", ["alertes", "agenda", "apparence", "lien", "maj"])]
             if configuree
             else [("Installation", ["lien", "cours", "agenda"])]
         )
         textes = (
-            {"accueil": "Accueil", "cours": "Mes cours", "groupes": "Groupes", "stats": "Statistiques", "manuel": "Cours ajoutés", "alertes": "Alertes", "agenda": "Agenda", "lien": "Lien", "maj": "Mise à jour"}
+            {"accueil": "Accueil", "cours": "Mes cours", "mots": "Mots-clés", "stats": "Statistiques", "manuel": "Cours ajoutés", "alertes": "Alertes", "agenda": "Agenda", "apparence": "Apparence", "lien": "Lien", "maj": "Mise à jour"}
             if configuree
             else {"lien": "1   Lien", "cours": "2   Cours", "agenda": "3   Agenda"}
         )
@@ -751,7 +819,7 @@ class Fenetre:
 
     def _carte(self, parent):
         """Un cadre à fin contour qui regroupe des réglages. Même fond que la page : les widgets ttk y sont à leur place."""
-        return tk.Frame(parent, bg=self.fond, highlightthickness=1, highlightbackground=BORDURE, highlightcolor=BORDURE, padx=18, pady=14)
+        return self._t(tk.Frame(parent, highlightthickness=1, padx=18, pady=14), bg="fond", highlightbackground="bordure", highlightcolor="bordure")
 
     def _vide(self, table, texte):
         """Un tableau sans ligne ne doit pas avoir l'air cassé : un mot au milieu explique pourquoi."""
@@ -874,8 +942,6 @@ class Fenetre:
         cadre.grid(row=3, column=0, sticky="nsew")
         table = self.table_mes_cours
         table.configure(selectmode="browse")
-        table.tag_configure("survol", background=SURVOL)
-        table.tag_configure("decoche", foreground=GRIS)
         table.bind("<Button-1>", self._clic_cours)
         table.bind("<Motion>", self._survol_cours)
         table.bind("<Leave>", lambda e: self._survol_cours(None))
@@ -923,13 +989,13 @@ class Fenetre:
         vue = ttk.Frame(onglets, padding=(0, 6, 0, 0))
         vue.columnconfigure(0, weight=1)
         vue.columnconfigure(1, weight=2)
-        hero = tk.Frame(vue, bg=FOND_TUILE, padx=16, pady=6 if self.compact else 10)
+        hero = self._t(tk.Frame(vue, padx=16, pady=6 if self.compact else 10), bg="tuile")
         hero.grid(row=0, column=0, columnspan=2, sticky="ew")
         self.hero = [tk.StringVar() for _ in range(3)]
         lignes_hero = [
-            tk.Label(hero, textvariable=self.hero[0], bg=FOND_TUILE, fg=TEXTE, anchor="w", justify="left", font=self.polices["grand"]),
-            tk.Label(hero, textvariable=self.hero[1], bg=FOND_TUILE, fg=TEXTE, anchor="w", justify="left"),
-            tk.Label(hero, textvariable=self.hero[2], bg=FOND_TUILE, fg=GRIS, anchor="w", justify="left"),
+            self._t(tk.Label(hero, textvariable=self.hero[0], anchor="w", justify="left", font=self.polices["grand"]), bg="tuile", fg="texte"),
+            self._t(tk.Label(hero, textvariable=self.hero[1], anchor="w", justify="left"), bg="tuile", fg="texte"),
+            self._t(tk.Label(hero, textvariable=self.hero[2], anchor="w", justify="left"), bg="tuile", fg="gris"),
         ]
         for etiquette, haut in zip(lignes_hero, (0, 0, 4)):
             etiquette.pack(fill="x", pady=(haut, 0))
@@ -945,7 +1011,7 @@ class Fenetre:
         suivi = ttk.Frame(onglets, padding=(0, 6, 0, 0))
         suivi.columnconfigure(0, weight=1)
         ttk.Label(suivi, text="Heures déjà faites par cours", style="Section.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 8))
-        self.graph_avancement = tk.Canvas(suivi, height=GRAPH_H, highlightthickness=0, bg=self.fond)
+        self.graph_avancement = self._t(tk.Canvas(suivi, height=GRAPH_H, highlightthickness=0), bg="fond")
         self.graph_avancement.grid(row=1, column=0, sticky="ew")
         self._graphe("avancement", self.graph_avancement, avancement)
 
@@ -1003,7 +1069,8 @@ class Fenetre:
         for col, titre, largeur, ancre, etire in colonnes:
             table.heading(col, text=titre, anchor=ancre)
             table.column(col, width=int(largeur * car * 0.9) + 8, minwidth=largeur * car // 2, anchor=ancre, stretch=etire)
-        table.tag_configure("alterne", background=ZEBRE)
+        self.tables.append(table)
+        self._etiquettes_table(table)
         table.colonnes_hp = colonnes
         defil = ttk.Scrollbar(cadre, orient="vertical", command=table.yview)
         table.configure(yscrollcommand=defil.set)
@@ -1103,16 +1170,16 @@ class Fenetre:
             largeur = min(voulues[i], part) if etire else voulues[i]
             table.column(col, width=largeur, minwidth=largeur, anchor=ancre, stretch=etire)
 
-    def _page_groupes(self):
-        p = self._page("Groupes", "Ignorez les séances qui contiennent un mot, par exemple un groupe.")
+    def _page_mots(self):
+        p = self._page("Mots-clés", "Les séances qui contiennent un de ces mots sont ignorées.")
         p.rowconfigure(2, weight=1)
-        cadre, self.table_groupes = self._tableau(p, [("mot", "Mot ignoré", 16, "w", True), ("cours", "Cours", 22, "w", True), ("sauf", "Sauf si", 12, "w", False), ("n", "Séances", 9, "e", False)])
-        self.table_groupes.configure(selectmode="browse")
+        cadre, self.table_mots = self._tableau(p, [("mot", "Mot-clé", 16, "w", True), ("cours", "Cours", 22, "w", True), ("sauf", "Sauf si", 12, "w", False), ("n", "Séances", 9, "e", False)])
+        self.table_mots.configure(selectmode="browse")
         cadre.grid(row=2, column=0, sticky="nsew", pady=(16, 0))
-        self.vide_groupes = self._vide(self.table_groupes, "Aucune règle.")
+        self.vide_mots = self._vide(self.table_mots, "Aucun mot-clé.")
         boutons = ttk.Frame(p)
         boutons.grid(row=3, column=0, sticky="w", pady=12)
-        self.btn_regle = ttk.Button(boutons, text="Ajouter une règle", style="Accent.TButton", command=self._dialogue_regle)
+        self.btn_regle = ttk.Button(boutons, text="Ajouter un mot-clé", style="Accent.TButton", command=self._dialogue_regle)
         self.btn_regle.pack(side="left", padx=(0, 8))
         self.btn_regle_suppr = ttk.Button(boutons, text="Supprimer", command=self._supprimer_regle)
         self.btn_regle_suppr.pack(side="left")
@@ -1120,38 +1187,38 @@ class Fenetre:
         self.actions += [self.btn_regle, self.btn_regle_suppr]
         return p
 
-    def _maj_groupes(self):
+    def _maj_mots(self):
         if self.app.events is None:
             if not self.occupe:
-                self._en_fond(lambda: charger_evenements(self.app), lambda _: self._remplir_groupes())
+                self._en_fond(lambda: charger_evenements(self.app), lambda _: self._remplir_mots())
         else:
-            self._remplir_groupes()
+            self._remplir_mots()
 
-    def _remplir_groupes(self):
+    def _remplir_mots(self):
         cfg = config.from_dict({**self.app.data, "ignorer": []})
         noms = {r["key"]: r["name"] for r in courses.inventory(self.app.events or [], cfg)}
         lignes = []
         for regle in self.app.data.get("ignorer", []):
             n, _, _ = apercu_regle(self.app, regle)
             lignes.append((regle["mot"], noms.get(regle.get("cours", ""), regle.get("cours", "")) or TOUS_LES_COURS, regle.get("sauf_si", ""), n))
-        self._montrer_vide(self.vide_groupes, not lignes)
-        self._remplir_table(self.table_groupes, lignes)
+        self._montrer_vide(self.vide_mots, not lignes)
+        self._remplir_table(self.table_mots, lignes)
 
     def _supprimer_regle(self):
-        choix = self.table_groupes.selection()
+        choix = self.table_mots.selection()
         if not choix:
-            messagebox.showinfo("hpsync", "Choisissez d'abord une règle dans la liste.")
+            messagebox.showinfo("hpsync", "Choisissez d'abord un mot-clé dans la liste.")
             return
-        index = self.table_groupes.index(choix[0])
+        index = self.table_mots.index(choix[0])
         regle = self.app.data["ignorer"][index]
         if messagebox.askyesno("hpsync", f"Ne plus ignorer « {regle['mot']} » ?"):
             supprimer_regle(self.app, index)
-            self._remplir_groupes()
+            self._remplir_mots()
             self.message.set("Supprimé.")
 
     def _dialogue_regle(self):
         if self.app.events is None:
-            self._maj_groupes()
+            self._maj_mots()
             messagebox.showinfo("hpsync", "L'horaire se charge, réessayez dans un instant.")
             return
         cfg = config.from_dict({**self.app.data, "ignorer": []})
@@ -1160,7 +1227,7 @@ class Fenetre:
         for r in lignes:
             cles.setdefault(r["name"], r["key"])
         fen = tk.Toplevel(self.racine)
-        fen.title("Ajouter une règle")
+        fen.title("Ajouter un mot-clé")
         fen.configure(background=self.fond, padx=28, pady=24)
         fen.transient(self.racine)
         cours, mot, sauf = tk.StringVar(value=TOUS_LES_COURS), tk.StringVar(), tk.StringVar()
@@ -1218,7 +1285,7 @@ class Fenetre:
             return
         if fen is not None:
             fen.destroy()
-        self._remplir_groupes()
+        self._remplir_mots()
         self.message.set("Enregistré.")
 
     def _page_manuel(self):
@@ -1440,6 +1507,23 @@ class Fenetre:
         self.message.set("")
         self._en_fond(lambda: tester_mail(corps), self.message.set)
 
+    def _page_apparence(self):
+        p = self._page("Apparence")
+        carte = self._carte(p)
+        carte.grid(row=2, column=0, sticky="w", pady=(16, 0))
+        for valeur, texte in APPARENCES:
+            ttk.Radiobutton(carte, text=texte, value=valeur, variable=self.theme, command=self._choisir_theme).pack(anchor="w", pady=3)
+        ttk.Label(p, textvariable=self.message, style="Alerte.TLabel", wraplength=640, justify="left").grid(row=3, column=0, sticky="w", pady=(10, 0))
+        return p
+
+    def _choisir_theme(self):
+        """Le thème change tout de suite. S'il ne peut pas être retenu, il reste appliqué pour cette session."""
+        try:
+            enregistrer_apparence(self.app, self.theme.get())
+        except (HpError, OSError) as e:
+            self.message.set(f"Choix non enregistré : {e}")
+        self._appliquer_theme()
+
     def _page_agenda(self):
         p = self._page("Agenda")
         radios = self._carte(p)
@@ -1485,16 +1569,16 @@ class Fenetre:
 
     def _tuile(self, parent, colonne, titre):
         """Une tuile de chiffres : le titre en gris, la valeur en grand, un détail."""
-        cadre = tk.Frame(parent, bg=FOND_TUILE)
+        cadre = self._t(tk.Frame(parent), bg="tuile")
         cadre.grid(row=0, column=colonne, sticky="nsew", padx=(0 if colonne == 0 else 10, 0))
         parent.columnconfigure(colonne, weight=1, uniform="tuiles")
-        corps = tk.Frame(cadre, bg=FOND_TUILE, padx=16, pady=12)
+        corps = self._t(tk.Frame(cadre, padx=16, pady=12), bg="tuile")
         corps.pack(fill="both", expand=True)
         valeur, detail = tk.StringVar(), tk.StringVar()
-        haut = tk.Label(corps, text=titre, bg=FOND_TUILE, fg=GRIS, anchor="w", justify="left", wraplength=150)
+        haut = self._t(tk.Label(corps, text=titre, anchor="w", justify="left", wraplength=150), bg="tuile", fg="gris")
         haut.pack(fill="x")
-        tk.Label(corps, textvariable=valeur, bg=FOND_TUILE, fg=TEXTE, anchor="w", font=self.polices["tuile"]).pack(fill="x", pady=(2, 0))
-        bas = tk.Label(corps, textvariable=detail, bg=FOND_TUILE, fg=GRIS, anchor="nw", justify="left", wraplength=150)
+        self._t(tk.Label(corps, textvariable=valeur, anchor="w", font=self.polices["tuile"]), bg="tuile", fg="texte").pack(fill="x", pady=(2, 0))
+        bas = self._t(tk.Label(corps, textvariable=detail, anchor="nw", justify="left", wraplength=150), bg="tuile", fg="gris")
         bas.pack(fill="x")
         # le texte du bas passe à la ligne selon la largeur réelle de la tuile
         cadre.bind("<Configure>", lambda e: [self._renvoi(x, e.width - 36, 80) for x in (haut, bas)])
@@ -1527,7 +1611,7 @@ class Fenetre:
 
         p.rowconfigure(6, weight=1)
         ttk.Label(p, text="Changements", style="Section.TLabel").grid(row=5, column=0, sticky="w", pady=(24, 0))
-        self.sortie = tk.Text(p, height=6, wrap="word", state="disabled", font="TkDefaultFont", bg=FOND_TUILE, relief="flat", padx=16, pady=12, highlightthickness=0)
+        self.sortie = self._t(tk.Text(p, height=6, wrap="word", state="disabled", font="TkDefaultFont", relief="flat", padx=16, pady=12, highlightthickness=0), bg="tuile", fg="texte", insertbackground="texte")
         self.sortie.grid(row=6, column=0, sticky="nsew", pady=(8, 0))
         return p
 
@@ -1591,8 +1675,8 @@ class Fenetre:
             self._maj_alertes()
         if nom == "stats":
             self._maj_stats()
-        if nom == "groupes":
-            self._maj_groupes()
+        if nom == "mots":
+            self._maj_mots()
         if nom == "accueil":
             self._maj_accueil()
         elif nom == "cours" and configuree and not self.cours_ok:

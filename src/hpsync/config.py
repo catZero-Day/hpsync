@@ -4,13 +4,14 @@ import os
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import keyring
 import keyring.errors
 import platformdirs
 
-from . import log, manual, notify, secret
+from . import apparence, log, manual, notify, secret
 from .errors import HpError
 
 SERVICE = "hpsync"
@@ -39,6 +40,7 @@ class Config:
     labo_minutes: int = 0  # durée d'un laboratoire, 0 (par défaut) = aucune séance n'est comptée comme laboratoire
     manual: list = field(default_factory=list)
     ignorer: list = field(default_factory=list)  # règles : séances à ignorer selon un mot (un groupe, par exemple)
+    theme: str = "systeme"  # apparence de la fenêtre : systeme, clair ou sombre
     notif: dict = field(default_factory=dict)
 
 
@@ -161,6 +163,10 @@ def from_dict(data, digest=""):
         raise HpError("manual : la même séance est saisie deux fois")
     notif = notify.valider(data.get("notify", {}))
     ignorer = regles_ignorer(data.get("ignorer", []), group_of)
+    bloc = data.get("interface", {})
+    theme = bloc.get("theme", "systeme") if isinstance(bloc, dict) else None
+    if theme not in apparence.MODES:
+        raise HpError("interface.theme doit valoir systeme, clair ou sombre")
 
     return Config(
         url=url,
@@ -184,6 +190,7 @@ def from_dict(data, digest=""):
         labo_minutes=labo_minutes,
         manual=cours_manuels,
         ignorer=ignorer,
+        theme=theme,
         notif=notif,
     )
 
@@ -210,9 +217,9 @@ def load(path=None):
         raise HpError("la config doit être en UTF-8") from None
     except tomllib.TOMLDecodeError as e:
         raise HpError(f"config invalide : {e}") from None
-    # les réglages d'alerte ne changent pas ce qui est synchronisé : hors de l'empreinte
+    # les réglages d'alerte et d'apparence ne changent pas ce qui est synchronisé : hors de l'empreinte
     # (le classement cours ou événement ne change pas non plus ce qui est écrit dans l'agenda)
-    utile = {k: v for k, v in normaliser(data).items() if k != "notify"}
+    utile = {k: v for k, v in normaliser(data).items() if k not in ("notify", "interface")}
     if isinstance(utile.get("filter"), dict):
         utile["filter"] = {k: v for k, v in utile["filter"].items() if k not in ("evenements", "cours", "sans_labo", "labo_minutes")}
     empreinte = hashlib.sha256(json.dumps(utile, sort_keys=True, default=str).encode()).hexdigest()
@@ -232,19 +239,27 @@ def _compte(cfg):
     return f"{cfg.username}@{cfg.caldav_url}"
 
 
+def nettoyer_mdp(url, mdp):
+    """Un mot de passe collé garde souvent un espace ou un retour à la ligne, invisibles dans un champ masqué.
+    Ceux d'iCloud n'ont jamais d'espace : on les retire tous."""
+    mdp = str(mdp)
+    hote = urlparse(str(url)).hostname or ""
+    return "".join(mdp.split()) if hote == "icloud.com" or hote.endswith(".icloud.com") else mdp.strip()
+
+
 def get_password(cfg):
     try:
         mdp = keyring.get_password(SERVICE, _compte(cfg))
     except keyring.errors.KeyringError:
         mdp = None
-    mdp = mdp or cfg.password
+    mdp = nettoyer_mdp(cfg.caldav_url, mdp or cfg.password or "")  # aussi pour un mot de passe déjà rangé avec un espace
     if not mdp:
         raise HpError("aucun mot de passe CalDAV (trousseau vide, rien dans la config)")
     return mdp
 
 
 def store_password(cfg, mdp):
-    secret.ranger(SERVICE, _compte(cfg), mdp)
+    secret.ranger(SERVICE, _compte(cfg), nettoyer_mdp(cfg.caldav_url, mdp))
 
 
 def _val(v):
@@ -257,7 +272,7 @@ def dump(data):
     """Écrit le dict de config en TOML (assez pour ce qu'init produit)."""
     data = normaliser(data)
     out = []
-    for section in ("feed", "output", "caldav", "notify", "names", "filter"):
+    for section in ("feed", "output", "caldav", "notify", "interface", "names", "filter"):
         valeurs = data.get(section)
         if not valeurs:
             continue

@@ -63,6 +63,10 @@ exclude = []
 # location = "D.2.05"        # facultatif
 # teacher = "Valentin"       # facultatif
 
+# Apparence de la fenêtre : "systeme" (par défaut), "clair" ou "sombre".
+# [interface]
+# theme = "systeme"
+
 # Alertes quand la mise à jour automatique change votre agenda.
 # Le mail part de Gmail, vers une seule adresse de votre choix. Le mot de passe d'application
 # va dans le trousseau, pas dans ce fichier (la fenêtre s'en occupe).

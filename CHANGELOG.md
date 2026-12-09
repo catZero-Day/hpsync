@@ -3,7 +3,8 @@
 ## 1.0.0
 
 - Interface épurée : barre latérale claire, moins de texte, accueil réduit à l'essentiel.
-- Page "Groupes" : ignorer les séances qui contiennent un mot (l'autre groupe d'un cours), avec aperçu.
+- Mode clair, sombre ou système (page "Apparence"), appliqué sans redémarrer.
+- Page "Mots-clés" : ignorer les séances qui contiennent un mot (l'autre groupe d'un cours), avec aperçu.
 - Fonctionne sans réglage propre à une école : liens `webcal://`, flux sans codes de matière,
   examens en `Exam`, repérage des laboratoires facultatif (`labo_minutes`), mail vers n'importe quelle adresse.
 - Lien HyperPlanning en `http://` accepté (https essayé d'abord, avertissement sinon).

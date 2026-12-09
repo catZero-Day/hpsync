@@ -1,4 +1,5 @@
 import inspect
+from urllib.parse import urlparse
 
 import caldav
 from icalendar import Calendar
@@ -9,6 +10,13 @@ from .ics import render_one
 from .parse import UID_OK
 
 UID_SUFFIXES = ("-Index-Education", "-hpsync")
+AIDE_ICLOUD = " : iCloud demande l'adresse mail de l'identifiant Apple et un mot de passe d'application (appleid.apple.com), pas le mot de passe du compte"
+
+
+def refus(url):
+    """L'authentification est refusée. Avec iCloud, la cause la plus fréquente est le mauvais type de mot de passe."""
+    hote = urlparse(str(url)).hostname or ""
+    return HpError("authentification CalDAV refusée" + (AIDE_ICLOUD if hote == "icloud.com" or hote.endswith(".icloud.com") else ""))
 
 
 def open_calendar(cfg, password):
@@ -19,7 +27,7 @@ def open_calendar(cfg, password):
         client = caldav.DAVClient(**options)
         cal = client.principal().calendar(name=cfg.calendar)
     except caldav.error.AuthorizationError:
-        raise HpError("authentification CalDAV refusée") from None
+        raise refus(cfg.caldav_url) from None
     except caldav.error.NotFoundError:
         raise HpError(f"agenda introuvable : {cfg.calendar} (créez-le d'abord)") from None
     except Exception as e:
@@ -50,7 +58,7 @@ def remote_events(cal):
     try:
         objets = cal.events()
     except caldav.error.AuthorizationError:
-        raise HpError("authentification CalDAV refusée") from None
+        raise refus(getattr(getattr(cal, "client", None), "url", "")) from None
     except Exception as e:
         raise HpError(f"lecture de l'agenda impossible ({type(e).__name__}), réessayez plus tard") from None
     for obj in objets:
