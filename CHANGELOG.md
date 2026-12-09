@@ -2,6 +2,8 @@
 
 ## 1.0.0
 
+- Interface plus claire : barre latérale en sections avec liseré sur la page ouverte, réglages regroupés en cartes,
+  tuiles de chiffres colorées, message dans les tableaux vides.
 - Page "Groupes" : ignorer les séances qui contiennent un mot (l'autre groupe d'un cours), avec aperçu.
 - Fonctionne sans réglage propre à une école : liens `webcal://`, flux sans codes de matière,
   examens en `Exam`, repérage des laboratoires facultatif (`labo_minutes`), mail vers n'importe quelle adresse.

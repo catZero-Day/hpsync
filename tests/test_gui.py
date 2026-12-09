@@ -780,3 +780,87 @@ def test_enregistrer_et_supprimer_une_regle_depuis_la_page(ouvrir, app, tmp_path
     fen.table_groupes.index.return_value = 0
     fen._supprimer_regle()
     assert config.load(app.chemin).ignorer == [] and fen.message.get() == "Supprimé."
+
+
+# ---- apparence : barre latérale, cartes, tuiles, tableaux vides
+
+
+def _barre_distincte(fen):
+    """Chaque élément de la barre latérale devient un faux widget à part, pour voir où il est placé."""
+    fen.nav_cadres = {nom: (MagicMock(), MagicMock()) for nom in fen.nav}
+    fen.nav = {nom: MagicMock() for nom in fen.nav}
+    fen.nav_titres = {titre: MagicMock() for titre in fen.nav_titres}
+    return fen
+
+
+def _texte_pose(widget):
+    return next(c.kwargs["text"] for c in widget.configure.call_args_list if "text" in c.kwargs)
+
+
+def _lignes_barre(fen):
+    lignes = {nom: c[0].grid.call_args.kwargs["row"] for nom, c in fen.nav_cadres.items() if c[0].grid.called}
+    lignes.update({titre: w.grid.call_args.kwargs["row"] for titre, w in fen.nav_titres.items() if w.grid.called})
+    return sorted(lignes, key=lignes.get)
+
+
+def test_la_barre_laterale_range_les_pages_par_section(ouvrir, app, tmp_path):
+    installer(app, tmp_path)
+    fen = _barre_distincte(ouvrir(gui.Appli(app.chemin)))
+    fen._maj_nav()
+    assert _lignes_barre(fen) == ["accueil", "MON HORAIRE", "cours", "groupes", "manuel", "stats", "RÉGLAGES", "alertes", "agenda", "lien", "maj"]
+    assert _texte_pose(fen.nav["accueil"]) == "Accueil" and _texte_pose(fen.nav["stats"]) == "Statistiques"
+
+
+def test_la_barre_laterale_de_l_installation_est_numerotee(ouvrir, app):
+    fen = _barre_distincte(ouvrir(app))
+    fen._maj_nav()
+    assert _lignes_barre(fen) == ["INSTALLATION", "lien", "cours", "agenda"]
+    assert _texte_pose(fen.nav["lien"]).startswith("1")
+
+
+def test_survol_de_la_barre_ne_touche_pas_la_page_ouverte(ouvrir, app, tmp_path, monkeypatch):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    peints = []
+    monkeypatch.setattr(fen, "_peindre_nav", lambda nom, etat: peints.append((nom, etat)))
+    fen._survol_nav("cours", True)
+    fen._survol_nav("cours", False)
+    fen._survol_nav(fen.page, True)  # la page ouverte garde sa couleur
+    assert peints == [("cours", "survol"), ("cours", "repos")]
+
+
+def test_la_page_ouverte_est_peinte_avec_un_liseré(ouvrir, app, tmp_path):
+    installer(app, tmp_path)
+    fen = _barre_distincte(ouvrir(gui.Appli(app.chemin)))
+    fen._peindre_nav("cours", "actif")
+    cadre, barre = fen.nav_cadres["cours"]
+    assert barre.configure.call_args.kwargs["bg"] == gui.LAT_BARRE and cadre.configure.call_args.kwargs["bg"] == gui.LAT_ACTIF
+    fen._peindre_nav("cours", "repos")
+    assert barre.configure.call_args.kwargs["bg"] == gui.LATERAL
+
+
+def test_une_tuile_a_son_liseré_de_couleur(ouvrir, app):
+    fen = ouvrir(app)
+    valeur, detail = fen._tuile(MagicMock(), 0, "Titre", "#123456")
+    assert valeur.get() == "" and detail.get() == ""
+    gui.tk.Frame.assert_any_call(gui.tk.Frame.return_value, bg="#123456", width=4)
+
+
+def test_un_tableau_vide_affiche_une_explication(ouvrir, app):
+    fen = ouvrir(app)
+    indice = MagicMock()
+    fen._montrer_vide(indice, True)
+    indice.place.assert_called_once()
+    fen._montrer_vide(indice, False)
+    indice.place_forget.assert_called_once()
+
+
+def test_la_page_des_cours_ajoutes_montre_l_explication_seulement_si_vide(ouvrir, app):
+    fen = ouvrir(app)
+    fen.vide_manuel = MagicMock()
+    fen.app.data = {"manual": []}
+    fen._maj_table()
+    fen.vide_manuel.place.assert_called_once()
+    fen.app.data = {"manual": [{"id": "1", "name": "Karaté", "date": "2026-12-16", "start": "18:00", "end": "19:30", "location": "", "teacher": ""}]}
+    fen._maj_table()
+    fen.vide_manuel.place_forget.assert_called_once()
