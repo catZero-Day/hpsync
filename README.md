@@ -5,21 +5,23 @@ ou dans un fichier `.ics`. Tout tourne sur votre ordinateur, sans serveur.
 
 ## Installation
 
-Python 3.11 ou plus récent.
+Python 3.11 ou plus récent est nécessaire. Sous Windows, installez-le depuis
+python.org en cochant "Add python.exe to PATH".
+
+Linux et macOS :
 
 ```
-pipx install git+https://github.com/catZero-Day/hpsync
+curl -fsSL https://raw.githubusercontent.com/catZero-Day/hpsync/main/install.sh | sh
 ```
 
-Windows : installez Python depuis python.org (cochez "Add python.exe to PATH"), puis
-dans PowerShell :
+Windows (PowerShell) :
 
 ```
-py -m pip install --user pipx
-py -m pipx ensurepath
+irm https://raw.githubusercontent.com/catZero-Day/hpsync/main/install.ps1 | iex
 ```
 
-Rouvrez PowerShell et lancez la commande `pipx install` ci-dessus.
+Le script installe hpsync pour l'utilisateur courant, sans droits administrateur.
+Relancez-le pour mettre à jour.
 
 Linux : la fenêtre demande tkinter (`sudo apt install python3-tk`). Pour les bulles
 de notification : `sudo apt install libnotify-bin`.
