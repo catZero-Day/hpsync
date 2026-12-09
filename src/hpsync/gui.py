@@ -31,7 +31,6 @@ except ImportError:
     sv_ttk = None
 
 ICLOUD = "https://caldav.icloud.com"
-HYPERPLANNING = "https://horaires.henallux.be/hp/"
 IMAGES = Path(__file__).parent / "img"
 
 CIBLES = [
@@ -121,7 +120,7 @@ def charger_flux(app, url=None):
     """url : le lien saisi, sinon celui de la config."""
     if url is None:
         url = app.data.get("feed", {}).get("url", "")
-    url = str(url).strip()
+    url = config.normaliser_lien(url)
     cfg = config.from_dict({"feed": {"url": url}})
     events, _ = cli.charger(cfg)
     data = copy.deepcopy(app.data)
@@ -143,7 +142,7 @@ def conflits(app, exclure):
     cfg = config.from_dict(app.data)
     exclus = set(exclure)
     tout = cli.ajouter_manuel(app.events, cfg)
-    gardes = [e for e in tout if e.kind == "ferie" or e.manuel or courses.key(e, cfg) not in exclus]
+    gardes = [e for e in tout if e.kind == "ferie" or e.manuel or (courses.key(e, cfg) not in exclus and not courses.ignoree(e, cfg))]
     return [f"{clean.when(a.start, cfg.tz)}  {a.subject()[1]} / {b.subject()[1]}" for a, b in courses.conflicts(gardes, cfg)]
 
 
@@ -175,6 +174,35 @@ def sauver_manuel(app, brut, index=None):
 def supprimer_manuel(app, index):
     data = copy.deepcopy(app.data)
     del data["manual"][index]
+    _ecrire_data(app, data)
+
+
+TOUS_LES_COURS = "Tous les cours"
+
+
+def apercu_regle(app, brut):
+    """Ce que ferait cette règle seule : (séances ignorées, séances concernées, premiers exemples)."""
+    regle = config.regles_ignorer([brut])[0]
+    cfg = config.from_dict({**app.data, "ignorer": []})
+    concernees = [e for e in (app.events or []) if e.kind != "ferie" and not e.manuel and (not regle["cours"] or courses.key(e, cfg) == regle["cours"])]
+    ignorees = sorted((e for e in concernees if courses.correspond(e, regle, cfg)), key=lambda e: courses._instant(e.start))
+    exemples = [f"{clean.when(e.start, cfg.tz)}  {e.subject()[1]}" for e in ignorees[:3]]
+    return len(ignorees), len(concernees), exemples
+
+
+def sauver_regle(app, brut):
+    """Ajoute une règle : ignorer les séances qui contiennent un mot (un groupe, par exemple)."""
+    regle = config.regles_ignorer([brut])[0]
+    data = copy.deepcopy(app.data)
+    data["ignorer"] = [*data.get("ignorer", []), regle]
+    _ecrire_data(app, data)
+
+
+def supprimer_regle(app, index):
+    data = copy.deepcopy(app.data)
+    del data["ignorer"][index]
+    if not data["ignorer"]:
+        del data["ignorer"]
     _ecrire_data(app, data)
 
 
@@ -416,7 +444,7 @@ def statistiques(app, aujourdhui=None):
     """Chiffres sur les séances réellement suivies (cours gardés et séances ajoutées)."""
     cfg = config.from_dict(app.data)
     tout = cli.ajouter_manuel(app.events or [], cfg)
-    gardes = [e for e in tout if e.kind != "ferie" and (e.manuel or courses.status(courses.key(e, cfg), cfg) != "exclu")]
+    gardes = [e for e in tout if e.kind != "ferie" and (e.manuel or (courses.status(courses.key(e, cfg), cfg) != "exclu" and not courses.ignoree(e, cfg)))]
     return stats.calculer(gardes, cfg, aujourdhui)
 
 
@@ -569,6 +597,7 @@ class Fenetre:
         self.pages = {
             "accueil": self._page_accueil(),
             "cours": self._page_cours(),
+            "groupes": self._page_groupes(),
             "stats": self._page_stats(),
             "manuel": self._page_manuel(),
             "alertes": self._page_alertes(),
@@ -672,16 +701,16 @@ class Fenetre:
         self.lateral.columnconfigure(0, weight=1)
         tk.Label(self.lateral, text="hpsync", bg=LATERAL, fg="#ffffff", font=self.polices["titre"], anchor="w", padx=28, pady=28).grid(row=0, column=0, sticky="ew")
         self.nav = {}
-        for nom in ("accueil", "cours", "stats", "manuel", "alertes", "agenda", "lien", "maj"):
+        for nom in ("accueil", "cours", "groupes", "stats", "manuel", "alertes", "agenda", "lien", "maj"):
             lab = tk.Label(self.lateral, bg=LATERAL, fg=LAT_TEXTE, anchor="w", padx=28, pady=14, font="TkDefaultFont")
             lab.bind("<Button-1>", lambda e, n=nom: self._nav(n))
             self.nav[nom] = lab
 
     def _maj_nav(self):
         configuree = self.app.configuree
-        ordre = ["accueil", "cours", "stats", "manuel", "alertes", "agenda", "lien", "maj"] if configuree else ["lien", "cours", "agenda"]
+        ordre = ["accueil", "cours", "groupes", "stats", "manuel", "alertes", "agenda", "lien", "maj"] if configuree else ["lien", "cours", "agenda"]
         textes = (
-            {"accueil": "Accueil", "cours": "Mes cours", "stats": "Statistiques", "manuel": "Cours ajoutés", "alertes": "Alertes", "agenda": "Agenda", "lien": "Lien", "maj": "Mise à jour"}
+            {"accueil": "Accueil", "cours": "Mes cours", "groupes": "Groupes", "stats": "Statistiques", "manuel": "Cours ajoutés", "alertes": "Alertes", "agenda": "Agenda", "lien": "Lien", "maj": "Mise à jour"}
             if configuree
             else {"lien": "1   Lien", "cours": "2   Cours", "agenda": "3   Agenda"}
         )
@@ -721,9 +750,7 @@ class Fenetre:
 
     def _page_lien(self):
         p = self._page("Lien HyperPlanning", "Copiez votre lien iCal, puis collez-le ici.")
-        lien = ttk.Label(p, text=HYPERPLANNING, style="Lien.TLabel", cursor="hand2")
-        lien.grid(row=2, column=0, sticky="w", pady=(16, 0))
-        lien.bind("<Button-1>", lambda e: webbrowser.open(HYPERPLANNING))
+        ttk.Label(p, text="Sur le site HyperPlanning de votre école, ouvrez votre emploi du temps. Exemple :", style="Sous.TLabel").grid(row=2, column=0, sticky="w", pady=(16, 0))
 
         images = ttk.Frame(p)
         images.grid(row=3, column=0, sticky="w", pady=16)
@@ -1049,6 +1076,126 @@ class Fenetre:
             largeur = min(voulues[i], part) if etire else voulues[i]
             table.column(col, width=largeur, minwidth=largeur, anchor=ancre, stretch=etire)
 
+    def _page_groupes(self):
+        p = self._page(
+            "Groupes",
+            "Un cours existe en plusieurs groupes et vous n'êtes que dans l'un ? Ignorez l'autre par un mot : "
+            "les séances qui le contiennent ne sont plus dans votre agenda ni dans les statistiques.",
+        )
+        p.rowconfigure(2, weight=1)
+        cadre, self.table_groupes = self._tableau(p, [("mot", "Mot ignoré", 16, "w", True), ("cours", "Cours", 22, "w", True), ("sauf", "Sauf si", 12, "w", False), ("n", "Séances", 9, "e", False)])
+        self.table_groupes.configure(selectmode="browse")
+        cadre.grid(row=2, column=0, sticky="nsew", pady=(16, 0))
+        boutons = ttk.Frame(p)
+        boutons.grid(row=3, column=0, sticky="w", pady=12)
+        self.btn_regle = ttk.Button(boutons, text="Ajouter une règle", style="Accent.TButton", command=self._dialogue_regle)
+        self.btn_regle.pack(side="left", padx=(0, 8))
+        self.btn_regle_suppr = ttk.Button(boutons, text="Supprimer", command=self._supprimer_regle)
+        self.btn_regle_suppr.pack(side="left")
+        ttk.Label(p, textvariable=self.message, style="Ok.TLabel").grid(row=4, column=0, sticky="w", pady=(8, 0))
+        self.actions += [self.btn_regle, self.btn_regle_suppr]
+        return p
+
+    def _maj_groupes(self):
+        if self.app.events is None:
+            if not self.occupe:
+                self._en_fond(lambda: charger_evenements(self.app), lambda _: self._remplir_groupes())
+        else:
+            self._remplir_groupes()
+
+    def _remplir_groupes(self):
+        cfg = config.from_dict({**self.app.data, "ignorer": []})
+        noms = {r["key"]: r["name"] for r in courses.inventory(self.app.events or [], cfg)}
+        lignes = []
+        for regle in self.app.data.get("ignorer", []):
+            n, _, _ = apercu_regle(self.app, regle)
+            lignes.append((regle["mot"], noms.get(regle.get("cours", ""), regle.get("cours", "")) or TOUS_LES_COURS, regle.get("sauf_si", ""), n))
+        self._remplir_table(self.table_groupes, lignes)
+
+    def _supprimer_regle(self):
+        choix = self.table_groupes.selection()
+        if not choix:
+            messagebox.showinfo("hpsync", "Choisissez d'abord une règle dans la liste.")
+            return
+        index = self.table_groupes.index(choix[0])
+        regle = self.app.data["ignorer"][index]
+        if messagebox.askyesno("hpsync", f"Ne plus ignorer « {regle['mot']} » ?"):
+            supprimer_regle(self.app, index)
+            self._remplir_groupes()
+            self.message.set("Supprimé.")
+
+    def _dialogue_regle(self):
+        if self.app.events is None:
+            self._maj_groupes()
+            messagebox.showinfo("hpsync", "L'horaire se charge, réessayez dans un instant.")
+            return
+        cfg = config.from_dict({**self.app.data, "ignorer": []})
+        lignes = courses.inventory(self.app.events, cfg)
+        cles = {TOUS_LES_COURS: ""}
+        for r in lignes:
+            cles.setdefault(r["name"], r["key"])
+        fen = tk.Toplevel(self.racine)
+        fen.title("Ajouter une règle")
+        fen.configure(background=self.fond, padx=28, pady=24)
+        fen.transient(self.racine)
+        cours, mot, sauf = tk.StringVar(value=TOUS_LES_COURS), tk.StringVar(), tk.StringVar()
+        apercu = tk.StringVar(value="Tapez un mot, par exemple un groupe (G2, TD2...).")
+        ttk.Label(fen, text="Cours").grid(row=0, column=0, sticky="w", padx=(0, 16), pady=5)
+        champ_cours = ttk.Combobox(fen, textvariable=cours, values=list(cles), state="readonly", width=34)
+        champ_cours.grid(row=0, column=1, sticky="ew", pady=5)
+        ttk.Label(fen, text="Ignorer les séances qui contiennent").grid(row=1, column=0, sticky="w", padx=(0, 16), pady=5)
+        champ_mot = ttk.Combobox(fen, textvariable=mot, values=courses.mots_possibles(self.app.events), width=34)
+        champ_mot.grid(row=1, column=1, sticky="ew", pady=5)
+        ttk.Label(fen, text="Sauf si elles contiennent aussi (facultatif)").grid(row=2, column=0, sticky="w", padx=(0, 16), pady=5)
+        champ_sauf = ttk.Combobox(fen, textvariable=sauf, values=courses.mots_possibles(self.app.events), width=34)
+        champ_sauf.grid(row=2, column=1, sticky="ew", pady=5)
+        ttk.Label(fen, textvariable=apercu, style="Sous.TLabel", wraplength=520, justify="left").grid(row=3, column=0, columnspan=2, sticky="w", pady=(10, 0))
+
+        def corps():
+            return {"mot": mot.get(), "cours": cles.get(cours.get(), ""), "sauf_si": sauf.get()}
+
+        def maj(_event=None):
+            cle = cles.get(cours.get(), "")
+            suggestions = courses.mots_possibles(self.app.events, cle or None, cfg)
+            champ_mot.configure(values=suggestions)
+            champ_sauf.configure(values=suggestions)
+            apercu.set(self._texte_apercu(corps()))
+
+        for champ in (champ_mot, champ_sauf):
+            champ.bind("<KeyRelease>", maj)
+            champ.bind("<<ComboboxSelected>>", maj)
+        champ_cours.bind("<<ComboboxSelected>>", maj)
+        bas = ttk.Frame(fen)
+        bas.grid(row=4, column=0, columnspan=2, sticky="e", pady=(18, 0))
+        ttk.Button(bas, text="Annuler", command=fen.destroy).pack(side="left", padx=(0, 8))
+        ttk.Button(bas, text="Ajouter", style="Accent.TButton", command=lambda: self._enregistrer_regle(corps(), fen)).pack(side="left")
+        fen.grab_set()
+
+    def _texte_apercu(self, brut):
+        if not str(brut.get("mot", "")).strip():
+            return "Tapez un mot, par exemple un groupe (G2, TD2...)."
+        try:
+            n, total, exemples = apercu_regle(self.app, brut)
+        except HpError as e:
+            return str(e)
+        if n == 0:
+            return "Aucune séance ne contient ce mot : la règle ne changerait rien."
+        texte = f"{n} séance{'s' if n > 1 else ''} sur {total} {'seraient ignorées' if n > 1 else 'serait ignorée'}."
+        if n == total:
+            texte += " Attention : toutes les séances concernées disparaîtraient."
+        return texte + "\n" + "\n".join(exemples)
+
+    def _enregistrer_regle(self, brut, fen=None):
+        try:
+            sauver_regle(self.app, brut)
+        except HpError as e:
+            messagebox.showerror("hpsync", str(e))
+            return
+        if fen is not None:
+            fen.destroy()
+        self._remplir_groupes()
+        self.message.set("Règle enregistrée. Le prochain passage met l'agenda à jour.")
+
     def _page_manuel(self):
         p = self._page("Cours ajoutés", "Pour un cours qui n'est pas dans votre horaire HyperPlanning. Une ligne par séance.")
         p.rowconfigure(2, weight=1)
@@ -1182,7 +1329,7 @@ class Fenetre:
             ttk.Label(self.bloc_mail, text=titre).grid(row=i, column=0, sticky="w", padx=(0, 16), pady=5)
             champ.grid(row=i, column=1, sticky="ew", pady=5)
         self.bloc_mail.grid(row=5, column=0, sticky="ew", padx=(24, 0), pady=(6, 0))
-        ttk.Label(self.bloc_mail, text="Envoi par Gmail. Réception sur Gmail ou henallux.be.", style="Sous.TLabel", wraplength=520, justify="left").grid(row=4, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        ttk.Label(self.bloc_mail, text="Envoi par Gmail. Réception sur l'adresse de votre choix.", style="Sous.TLabel", wraplength=520, justify="left").grid(row=4, column=0, columnspan=2, sticky="w", pady=(4, 0))
         ttk.Label(self.bloc_mail, textvariable=self.al_mdp_info, style="Ok.TLabel", wraplength=520, justify="left").grid(row=3, column=0, columnspan=2, sticky="w", pady=(4, 0))
 
         ttk.Label(p, textvariable=self.message, style="Ok.TLabel").grid(row=7, column=0, sticky="w", pady=(10, 0))
@@ -1415,6 +1562,8 @@ class Fenetre:
             self._maj_alertes()
         if nom == "stats":
             self._maj_stats()
+        if nom == "groupes":
+            self._maj_groupes()
         if nom == "accueil":
             self._maj_accueil()
         elif nom == "cours" and configuree and not self.cours_ok:

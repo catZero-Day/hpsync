@@ -36,8 +36,37 @@ class Config:
     as_event: set = field(default_factory=set)  # matières que l'étudiant range parmi les événements
     as_course: set = field(default_factory=set)  # matières sans code que l'étudiant range parmi les cours
     no_labs: set = field(default_factory=set)  # cours où aucune séance n'est comptée comme laboratoire
+    labo_minutes: int = 240  # durée d'un laboratoire, 0 = aucune séance n'est comptée comme laboratoire
     manual: list = field(default_factory=list)
+    ignorer: list = field(default_factory=list)  # règles : séances à ignorer selon un mot (un groupe, par exemple)
     notif: dict = field(default_factory=dict)
+
+
+MAX_REGLES = 100
+MAX_MOT = 60
+
+
+def regles_ignorer(brut, group_of=None):
+    """Les règles [[ignorer]] : un mot, un cours (facultatif) et un mot qui garde la séance malgré tout (facultatif)."""
+    if not isinstance(brut, list) or len(brut) > MAX_REGLES:
+        raise HpError("ignorer : liste invalide ou trop longue")
+    group_of = group_of or {}
+    regles = []
+    for r in brut:
+        if not isinstance(r, dict):
+            raise HpError("ignorer : chaque règle doit avoir un mot")
+        mot = str(r.get("mot", "")).strip()
+        if not mot:
+            raise HpError("ignorer : le mot est obligatoire")
+        sauf = str(r.get("sauf_si", "")).strip()
+        if len(mot) > MAX_MOT or len(sauf) > MAX_MOT:
+            raise HpError(f"ignorer : un mot ne dépasse pas {MAX_MOT} caractères")
+        cours = str(r.get("cours", "")).strip()
+        regle = {"mot": mot, "cours": group_of.get(cours, cours), "sauf_si": sauf}
+        if regle in regles:
+            raise HpError(f"ignorer : la règle « {mot} » est écrite deux fois")
+        regles.append(regle)
+    return regles
 
 
 def default_path():
@@ -62,9 +91,19 @@ def normaliser(data):
     return data
 
 
+def normaliser_lien(url):
+    """Un lien webcal:// (ou webcals://), tel qu'HyperPlanning le propose parfois, est un lien https://."""
+    url = str(url).strip()
+    for ancien in ("webcals://", "webcal://"):
+        if url[: len(ancien)].lower() == ancien:
+            return "https://" + url[len(ancien):]
+    return url
+
+
 def _url(data):
     bloc = data.get("feed")
     url = bloc.get("url", "") if isinstance(bloc, dict) else ""
+    url = normaliser_lien(url) if isinstance(url, str) else url
     if not isinstance(url, str) or not url.startswith(("https://", "http://")):
         raise HpError("le lien HyperPlanning est manquant ou ne commence pas par https:// ou http://")
     return url
@@ -110,6 +149,9 @@ def from_dict(data, digest=""):
     no_labs = {group_of.get(c, c) for c in _liste(flt.get("sans_labo", []), "filter.sans_labo")}
     if as_event & as_course:
         raise HpError(f"classé à la fois cours et événement : {', '.join(sorted(as_event & as_course))}")
+    labo_minutes = flt.get("labo_minutes", 240)
+    if isinstance(labo_minutes, bool) or not isinstance(labo_minutes, int) or not 0 <= labo_minutes <= 1440:
+        raise HpError("filter.labo_minutes doit être un nombre de minutes entre 0 et 1440 (0 = aucun laboratoire)")
 
     saisies = data.get("manual", [])
     if not isinstance(saisies, list) or len(saisies) > manual.MAX_ENTREES:
@@ -118,6 +160,7 @@ def from_dict(data, digest=""):
     if len({m["id"] for m in cours_manuels}) != len(cours_manuels):
         raise HpError("manual : la même séance est saisie deux fois")
     notif = notify.valider(data.get("notify", {}))
+    ignorer = regles_ignorer(data.get("ignorer", []), group_of)
 
     return Config(
         url=url,
@@ -138,7 +181,9 @@ def from_dict(data, digest=""):
         as_event=as_event,
         as_course=as_course,
         no_labs=no_labs,
+        labo_minutes=labo_minutes,
         manual=cours_manuels,
+        ignorer=ignorer,
         notif=notif,
     )
 
@@ -169,7 +214,7 @@ def load(path=None):
     # (le classement cours ou événement ne change pas non plus ce qui est écrit dans l'agenda)
     utile = {k: v for k, v in normaliser(data).items() if k != "notify"}
     if isinstance(utile.get("filter"), dict):
-        utile["filter"] = {k: v for k, v in utile["filter"].items() if k not in ("evenements", "cours", "sans_labo")}
+        utile["filter"] = {k: v for k, v in utile["filter"].items() if k not in ("evenements", "cours", "sans_labo", "labo_minutes")}
     empreinte = hashlib.sha256(json.dumps(utile, sort_keys=True, default=str).encode()).hexdigest()
     return from_dict(data, empreinte)
 
@@ -223,7 +268,7 @@ def dump(data):
             cle = json.dumps(k, ensure_ascii=False) if section == "names" else k
             out.append(f"{cle} = {_val(v)}")
         out.append("")
-    for bloc in ("subjects", "manual"):
+    for bloc in ("subjects", "manual", "ignorer"):
         for entree in data.get(bloc, []):
             out.append(f"[[{bloc}]]")
             for k, v in entree.items():

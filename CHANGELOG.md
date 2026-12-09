@@ -2,6 +2,9 @@
 
 ## 1.0.0
 
+- Page "Groupes" : ignorer les séances qui contiennent un mot (l'autre groupe d'un cours), avec aperçu.
+- Fonctionne sans réglage propre à une école : liens `webcal://`, flux sans codes de matière,
+  examens en `Exam`, durée des laboratoires réglable, mail vers n'importe quelle adresse.
 - Lien HyperPlanning en `http://` accepté (https essayé d'abord, avertissement sinon).
 - Nettoyage du flux iCal HyperPlanning, export en fichier `.ics` ou synchronisation CalDAV.
 - Fenêtre graphique (Linux, macOS, Windows), choix des cours, laboratoires, événements.

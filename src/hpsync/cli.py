@@ -49,6 +49,12 @@ def cmd_courses(args):
     for groupe in courses.same_name(lignes):
         codes = ", ".join(c for r in groupe for c in sorted(r["codes"]))
         log.info(f"même nom, codes différents : {codes} (à grouper avec [[subjects]])")
+    for r in cfg.ignorer:
+        n = sum(courses.correspond(e, r, cfg) for e in events if e.kind != "ferie" and not e.manuel)
+        portee = f" dans {r['cours']}" if r["cours"] else ""
+        sauf = f", sauf si « {r['sauf_si']} »" if r["sauf_si"] else ""
+        effet = f"{n} {'séance' if n < 2 else 'séances'}" if n else "aucune séance : règle sans effet"
+        log.info(f"ignoré   « {r['mot']} »{portee}{sauf} ({effet})")
     gardes, _ = courses.split(events, cfg)
     for a, b in courses.conflicts(gardes, cfg):
         log.info(f"chevauchement {clean.when(a.start, cfg.tz)} : {a.subject()[1]} / {b.subject()[1]}")

@@ -27,7 +27,6 @@ CONTROLES = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 # entre Gmail et le domaine de l'école : on ne peut pas s'en servir pour écrire à n'importe qui.
 SERVEUR_MAIL = "smtp.gmail.com"
 PORT_MAIL = 587
-DOMAINES_RECEPTION = ("gmail.com", "googlemail.com", "henallux.be")
 GMAIL = re.compile(r"^[A-Za-z0-9._+-]+@(gmail|googlemail)\.com$", re.IGNORECASE)
 
 SON_LINUX = Path("/usr/share/sounds/freedesktop/stereo/message.oga")
@@ -71,8 +70,6 @@ def valider(brut):
             raise HpError("mail : seule une adresse Gmail est prise en charge")
         if n["smtp_serveur"] and n["smtp_serveur"].lower() != SERVEUR_MAIL:
             raise HpError("mail : seul le serveur de Gmail est autorisé")
-        if n["mail_a"] and not destinataire_ok(n["mail_a"]):
-            raise HpError("mail : l'adresse de réception doit être une adresse Gmail ou de l'école (henallux.be)")
         n.update(smtp_serveur=SERVEUR_MAIL, smtp_port=PORT_MAIL, smtp_securite="starttls", mail_a=n["mail_a"] or utilisateur, mail_de=utilisateur)
     return n
 
@@ -82,10 +79,8 @@ def nettoyer(texte, limite):
 
 
 def destinataire_ok(adresse):
-    if not ADRESSE.match(adresse):
-        return False
-    domaine = adresse.rsplit("@", 1)[1].lower()
-    return any(domaine == d or domaine.endswith("." + d) for d in DOMAINES_RECEPTION)
+    """Une seule adresse, de n'importe quel domaine : l'envoi, lui, ne part jamais que de Gmail."""
+    return bool(ADRESSE.match(adresse))
 
 
 # historique
@@ -197,13 +192,13 @@ def stocker_mot_de_passe(notif, mdp):
 
 
 def courriel(notif, sujet, lignes, mdp=""):
-    """Envoie via Gmail seulement, chiffré, vers une adresse Gmail ou de l'école. Le serveur n'est jamais lu de la config."""
+    """Envoie via Gmail seulement, chiffré, vers une seule adresse. Le serveur n'est jamais lu de la config."""
     adresse = notif["smtp_utilisateur"]
     cible = notif.get("mail_a") or adresse
     if not GMAIL.match(adresse):
         raise HpError("mail : seule une adresse Gmail est prise en charge")
     if not destinataire_ok(cible):
-        raise HpError("mail : l'adresse de réception doit être une adresse Gmail ou de l'école (henallux.be)")
+        raise HpError("mail : adresse de réception invalide")
     msg = EmailMessage()
     msg["Subject"] = nettoyer(sujet, 120).replace("\n", " ")
     msg["From"] = adresse

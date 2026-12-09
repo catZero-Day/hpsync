@@ -2,8 +2,9 @@
 
 Récupère l'horaire HyperPlanning (flux iCal), le nettoie et le met dans un agenda
 ou dans un fichier `.ics`. Tout tourne sur votre ordinateur, sans serveur.
-Conçu pour l'HyperPlanning de la HENALLUX ; un autre établissement peut fonctionner si
-son flux iCal a le même format.
+Fonctionne avec le lien iCal d'un HyperPlanning (testé sur celui de la HENALLUX). Les
+établissements qui personnalisent le contenu de leur flux peuvent donner des résultats
+différents : si quelque chose ne s'affiche pas bien, ouvrez un ticket.
 
 ## Installation
 
@@ -30,7 +31,7 @@ de notification : `sudo apt install libnotify-bin`.
 
 ## Récupérer son lien
 
-1. Connectez-vous à https://horaires.henallux.be/hp/
+1. Connectez-vous au site HyperPlanning de votre école.
 2. Dans l'emploi du temps, cliquez sur l'icône `.ical` :
 
    ![Icône .ical](docs/img/etape1-icone-ical.png)
@@ -39,8 +40,8 @@ de notification : `sudo apt install libnotify-bin`.
 
    ![Copier l'adresse](docs/img/etape2-copier-adresse.png)
 
-Le lien contient `icalsecurise=`. C'est un secret : ne le publiez pas. Il peut commencer par
-`https://` ou `http://` ; avec `http://`, hpsync essaie d'abord `https://` et prévient s'il doit
+Le lien contient un jeton secret : ne le publiez pas. Il peut commencer par `https://`,
+`webcal://` ou `http://` ; avec `http://`, hpsync essaie d'abord `https://` et prévient s'il doit
 utiliser `http://` (le lien circule alors sans chiffrement).
 
 ## Utilisation
@@ -78,6 +79,23 @@ qui a un code différent pour le cours et l'examen se regroupe avec `[[subjects]
 Une séance absente de votre horaire s'ajoute avec `[[manual]]` ou depuis la page
 "Cours ajoutés".
 
+### Ignorer un groupe
+
+Quand un cours existe en plusieurs groupes et que vous n'êtes que dans l'un d'eux, la page
+"Groupes" (ou `[[ignorer]]`) retire les séances qui contiennent un mot :
+
+```toml
+[[ignorer]]
+mot = "TD2"
+cours = "XX-AA101-A101"   # facultatif, sinon tous les cours
+sauf_si = "TD1"           # facultatif : on garde la séance si ce mot y est aussi
+```
+
+Le mot est cherché en entier (`G1` ne trouve pas `G10`), sans tenir compte des accents ni
+des majuscules, dans tout le texte de la séance : groupes, promotions, TD, mémo, salle,
+enseignant. Les séances retirées disparaissent de l'agenda, des statistiques et des
+chevauchements. `hpsync courses` indique combien de séances chaque règle retire.
+
 ## Mise à jour automatique
 
 ```
@@ -92,8 +110,8 @@ Durées : `5m` à `59m`, `1h` à `23h`, `1j` à `7j`. La tâche lance `hpsync ru
 ## Alertes
 
 Un cours déplacé, ajouté ou supprimé peut déclencher une bulle sur le bureau et un mail.
-Le mail passe uniquement par Gmail (mot de passe d'application) et part vers votre
-adresse Gmail ou henallux.be. Réglages dans la page "Alertes".
+Le mail passe uniquement par Gmail (mot de passe d'application) et part vers l'adresse
+de votre choix. Réglages dans la page "Alertes".
 
 ## Sécurité
 

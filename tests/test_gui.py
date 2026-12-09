@@ -423,7 +423,7 @@ def test_la_fenetre_a_un_onglet_statistiques(ouvrir, app, tmp_path):
     fen = ouvrir(gui.Appli(app.chemin))
     fen.page = "accueil"
     fen._maj_nav()
-    assert list(fen.nav) == ["accueil", "cours", "stats", "manuel", "alertes", "agenda", "lien", "maj"]
+    assert list(fen.nav) == ["accueil", "cours", "groupes", "stats", "manuel", "alertes", "agenda", "lien", "maj"]
     assert "stats" in fen.pages
 
 
@@ -660,3 +660,99 @@ def test_fenetre_lien_http_est_accepte_avec_un_avertissement(ouvrir, app):
     assert fen.page == "cours"
     fen.messagebox.showwarning.assert_called_once()
     assert "FAUXJETON" not in str(fen.messagebox.showwarning.call_args)
+
+
+# ---- page Groupes : ignorer des séances par mot-clé
+
+
+def _installee(app, tmp_path):
+    installer(app, tmp_path, exclure=())
+    return app
+
+
+def test_apercu_d_une_regle_compte_ce_qu_elle_ignorerait(app, tmp_path):
+    _installee(app, tmp_path)
+    n, total, exemples = gui.apercu_regle(app, {"mot": "Capsule vidéo", "cours": "XX-PR101-P101", "sauf_si": ""})
+    assert (n, len(exemples), total) == (1, 1, 2)  # 2 séances de Programmation, une seule en capsule
+    assert gui.apercu_regle(app, {"mot": "motquinexistepas"})[0] == 0
+    with pytest.raises(HpError):
+        gui.apercu_regle(app, {"mot": ""})
+    assert not app.data.get("ignorer")  # un aperçu ne change rien
+
+
+def test_ajouter_et_retirer_une_regle_ecrit_la_config(app, tmp_path):
+    _installee(app, tmp_path)
+    gui.sauver_regle(app, {"mot": "Capsule vidéo", "cours": "XX-PR101-P101", "sauf_si": ""})
+    relu = config.load(app.chemin)
+    assert relu.ignorer == [{"mot": "Capsule vidéo", "cours": "XX-PR101-P101", "sauf_si": ""}]
+    gui.lancer(app, False)  # l'agenda produit n'a plus la séance ignorée
+    ecrit = (tmp_path / "horaire.ics").read_text(encoding="utf-8")
+    assert "Capsule" not in ecrit and "Programmation" in ecrit
+    with pytest.raises(HpError, match="deux fois"):
+        gui.sauver_regle(app, {"mot": "Capsule vidéo", "cours": "XX-PR101-P101", "sauf_si": ""})
+    gui.supprimer_regle(app, 0)
+    assert config.load(app.chemin).ignorer == [] and "[[ignorer]]" not in app.chemin.read_text(encoding="utf-8")
+
+
+def test_une_regle_change_les_statistiques(app, tmp_path):
+    _installee(app, tmp_path)
+    avant = gui.statistiques(app, date(2026, 12, 1))
+    gui.sauver_regle(app, {"mot": "Capsule vidéo", "cours": "", "sauf_si": ""})
+    apres = gui.statistiques(app, date(2026, 12, 1))
+    assert apres["seances"] == avant["seances"] - 1
+
+
+def test_la_page_groupes_liste_les_regles_avec_leur_effet(ouvrir, app, tmp_path, monkeypatch):
+    _installee(app, tmp_path)
+    gui.sauver_regle(app, {"mot": "Capsule vidéo", "cours": "XX-PR101-P101", "sauf_si": ""})
+    gui.sauver_regle(app, {"mot": "TD1", "cours": "", "sauf_si": "Théorie"})
+    fen = ouvrir(gui.Appli(app.chemin))
+    fen.app.events = app.events
+    vus = []
+    monkeypatch.setattr(fen, "_remplir_table", lambda table, lignes: vus.append(lignes))
+    fen._remplir_groupes()
+    (lignes,) = vus
+    assert lignes[0][:3] == ("Capsule vidéo", "Programmation", "") and lignes[0][3] == 1
+    assert lignes[1][:3] == ("TD1", "Tous les cours", "Théorie") and lignes[1][3] > 1
+
+
+def test_la_page_groupes_charge_l_horaire_si_besoin(ouvrir, app, tmp_path):
+    _installee(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    assert fen.app.events is None
+    fen._aller("groupes")
+    assert fen.page == "groupes" and fen.app.events is not None
+
+
+def test_dialogue_d_une_regle_et_texte_d_apercu(ouvrir, app, tmp_path):
+    _installee(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    fen._aller("groupes")
+    fen._dialogue_regle()  # s'ouvre sans erreur
+    assert "Tapez un mot" in fen._texte_apercu({"mot": ""})
+    assert "ne changerait rien" in fen._texte_apercu({"mot": "motquinexistepas"})
+    assert "1 séance sur 2 serait ignorée" in fen._texte_apercu({"mot": "Capsule vidéo", "cours": "XX-PR101-P101"})
+    assert "séances sur 8 seraient ignorées" in fen._texte_apercu({"mot": "TD1"})
+    assert "toutes les séances" in fen._texte_apercu({"mot": "Allemand", "cours": "XX-LG201-AL1"})
+    assert "60" in fen._texte_apercu({"mot": "x" * 61})
+
+
+def test_enregistrer_et_supprimer_une_regle_depuis_la_page(ouvrir, app, tmp_path):
+    _installee(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    fen._aller("groupes")
+    fenetre = MagicMock()
+    fen._enregistrer_regle({"mot": "", "cours": "", "sauf_si": ""}, fenetre)
+    fen.messagebox.showerror.assert_called_once()
+    fenetre.destroy.assert_not_called()
+    fen._enregistrer_regle({"mot": "Capsule vidéo", "cours": "XX-PR101-P101", "sauf_si": ""}, fenetre)
+    fenetre.destroy.assert_called_once()
+    assert len(config.load(app.chemin).ignorer) == 1 and "Règle enregistrée" in fen.message.get()
+    fen.table_groupes = MagicMock()
+    fen.table_groupes.selection.return_value = ()
+    fen._supprimer_regle()
+    fen.messagebox.showinfo.assert_called()
+    fen.table_groupes.selection.return_value = ("I001",)
+    fen.table_groupes.index.return_value = 0
+    fen._supprimer_regle()
+    assert config.load(app.chemin).ignorer == [] and fen.message.get() == "Supprimé."

@@ -264,8 +264,16 @@ def test_avancement_compte_les_heures_deja_faites(cfg):
 
 def test_les_evenements_n_ont_pas_d_avancement(cfg):
     ev = _fixe(11, 8, 120)
-    ev.fields["matiere"] = "Soirée jeux"  # pas de code : un événement
-    assert _calcul([ev], cfg)["avancement"] == []
+    ev.fields["matiere"] = "Soirée jeux"  # pas de code, alors que les autres cours en ont : un événement
+    noms = [x["nom"] for x in _calcul([ev, _fixe(9, 8, 60)], cfg)["avancement"]]
+    assert noms and "Soirée jeux" not in noms
+
+
+def test_un_flux_sans_aucun_code_ne_range_rien_parmi_les_evenements(cfg):
+    ev = _fixe(11, 8, 120)
+    ev.fields["matiere"] = "Algèbre"  # cet établissement n'utilise pas de codes de matière
+    st = _calcul([ev], cfg)
+    assert [x["nom"] for x in st["avancement"]] == ["Algèbre"]
 
 
 def test_les_examens_ne_comptent_pas_dans_les_journees_longues(cfg):

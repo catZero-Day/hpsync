@@ -16,7 +16,7 @@ name = "Horaire"           # nom de l'agenda dans le .ics
 [caldav]
 # url = "https://serveur.exemple.invalid"
 # username = "vous@exemple.invalid"
-# calendar = "Horaire HENALLUX"   # obligatoire, un agenda dédié
+# calendar = "Horaire"   # obligatoire, un agenda dédié
 # Mot de passe d'application : de préférence dans le trousseau (hpsync init s'en charge).
 # À défaut seulement : password = "..."  (et chmod 600 sur ce fichier)
 
@@ -41,6 +41,16 @@ exclude = []
 # cours = ["Mentorat"]
 # Cours où aucune séance de 4 h n'est un laboratoire (séminaire, CTF...).
 # sans_labo = ["XX-AA101-A101"]
+# Durée d'un laboratoire en minutes (240 par défaut), 0 = aucune séance n'est un laboratoire.
+# labo_minutes = 240
+
+# Séances à ignorer : un cours en plusieurs groupes dont vous n'êtes que dans l'un.
+# Le mot est cherché en entier, sans accents ni majuscules, dans tout le texte de la séance
+# (groupes, promotions, TD, mémo...). "cours" et "sauf_si" sont facultatifs.
+# [[ignorer]]
+# mot = "TD2"
+# cours = "XX-AA101-A101"
+# sauf_si = "TD1"
 
 # Une séance saisie à la main : un bloc par séance, avec sa date (pas de répétition).
 # [[manual]]
@@ -52,11 +62,11 @@ exclude = []
 # teacher = "Valentin"       # facultatif
 
 # Alertes quand la mise à jour automatique change votre agenda.
-# Le mail part de Gmail, vers une seule adresse Gmail ou henallux.be. Le mot de passe d'application
+# Le mail part de Gmail, vers une seule adresse de votre choix. Le mot de passe d'application
 # va dans le trousseau, pas dans ce fichier (la fenêtre s'en occupe).
 # [notify]
 # bulle = true
 # son = true
 # mail = false
 # smtp_utilisateur = "vous@gmail.com"
-# mail_a = "vous@student.henallux.be"   # facultatif, par défaut la même adresse
+# mail_a = "vous@ecole.example"   # facultatif, par défaut la même adresse

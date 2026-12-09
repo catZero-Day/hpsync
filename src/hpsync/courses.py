@@ -1,21 +1,29 @@
+import re
 from datetime import date, UTC
 
 from . import clean
 from .parse import plain
 
 
-DUREE_LABO = 240  # minutes : un laboratoire est toujours un bloc de 4 h
+DUREE_LABO = 240  # minutes, par défaut : un laboratoire est un bloc de 4 h (filter.labo_minutes, 0 = aucun)
 TOLERANCE_LABO = 5
 
 
-def est_evenement(k, codes, cfg):
+def utilise_des_codes(events):
+    """Ce flux range-t-il ses cours sous des codes de matière (XX-AB101...) ? Certains établissements n'en ont pas :
+    "sans code" ne veut alors rien dire."""
+    return any(ev.subject()[0] for ev in events if ev.kind != "ferie" and not ev.manuel)
+
+
+def est_evenement(k, codes, cfg, codes_utilises=True):
     """Un événement (rentrée, job day, mentorat, TOEIC...) plutôt qu'un cours. Sauf choix contraire de l'étudiant,
-    c'est ce qu'HyperPlanning ne rattache à aucun code de matière. Le nombre de séances ne compte pas."""
+    c'est ce qu'HyperPlanning ne rattache à aucun code de matière (quand l'établissement en utilise).
+    Le nombre de séances ne compte pas."""
     if k in cfg.as_course:
         return False
     if k in cfg.as_event:
         return True
-    return not codes
+    return codes_utilises and not codes
 
 
 # Une séance de 4 h dont le mémo dit autre chose n'est pas un laboratoire (théorie, casus, coaching, CTF...).
@@ -29,8 +37,9 @@ def est_labo(ev, cfg=None):
         return False
     if (ev.fields.get("type") or "").strip().lower() != "cours":
         return False
+    duree = DUREE_LABO if cfg is None else cfg.labo_minutes
     minutes = (ev.end - ev.start).total_seconds() / 60
-    if abs(minutes - DUREE_LABO) > TOLERANCE_LABO:
+    if not duree or abs(minutes - duree) > TOLERANCE_LABO:
         return False
     memo = (ev.fields.get("memo") or "").lower()
     if any(mot in memo for mot in MEMOS_PAS_LABO):
@@ -53,12 +62,59 @@ def status(k, cfg):
     return "nouveau"
 
 
+def _norm(texte):
+    """Minuscules, sans accents, espaces simples : "Groupe  2" et "groupe 2" sont le même mot."""
+    return " ".join(plain(str(texte)).split())
+
+
+def _texte(ev):
+    """Tout ce que la séance dit d'elle-même : titre, groupes, TD, mémo, salle, enseignant..."""
+    return " | ".join(_norm(m) for m in (ev.summary, *ev.fields.values()) if m)
+
+
+def contient(texte, mot):
+    """Le mot (ou l'expression) est dans le texte, en entier : "G1" ne se trouve pas dans "G10"."""
+    mot = _norm(mot)
+    return bool(mot) and re.search(r"(?<![a-z0-9])" + re.escape(mot) + r"(?![a-z0-9])", texte) is not None
+
+
+def correspond(ev, regle, cfg):
+    """Cette règle d'ignorance s'applique-t-elle à cette séance ?"""
+    if regle["cours"] and regle["cours"] != key(ev, cfg):
+        return False
+    texte = _texte(ev)
+    return contient(texte, regle["mot"]) and not (regle["sauf_si"] and contient(texte, regle["sauf_si"]))
+
+
+def ignoree(ev, cfg):
+    """Une séance que l'étudiant a choisi d'ignorer (l'autre groupe d'un cours, par exemple).
+    Les séances ajoutées à la main et les jours fériés ne sont jamais ignorés."""
+    if not cfg.ignorer or ev.manuel or ev.kind == "ferie":
+        return False
+    return any(correspond(ev, r, cfg) for r in cfg.ignorer)
+
+
+def mots_possibles(events, cle=None, cfg=None):
+    """Les groupes que le flux mentionne (promotions, regroupements, TD), pour proposer des mots à ignorer."""
+    trouves = set()
+    for ev in events:
+        if ev.kind == "ferie" or ev.manuel or (cle and cfg and key(ev, cfg) != cle):
+            continue
+        for champ in ("promotion", "regroupement", "td"):
+            for mot in str(ev.fields.get(champ, "")).split(","):
+                if mot.strip():
+                    trouves.add(mot.strip())
+    return sorted(trouves, key=plain)
+
+
 def split(events, cfg):
     """Renvoie les événements gardés et les matières pas encore classées."""
     gardes, nouvelles = [], {}
     for ev in events:
         if ev.kind == "ferie" or ev.manuel:
             gardes.append(ev)
+            continue
+        if ignoree(ev, cfg):
             continue
         k = key(ev, cfg)
         if k in cfg.exclude:
@@ -74,7 +130,7 @@ def inventory(events, cfg, today=None):
     today = today or date.today()
     lignes = {}
     for ev in events:
-        if ev.kind == "ferie" or ev.manuel:
+        if ev.kind == "ferie" or ev.manuel or ignoree(ev, cfg):
             continue
         k = key(ev, cfg)
         code, nom = ev.subject()
@@ -90,9 +146,10 @@ def inventory(events, cfg, today=None):
         jour = jour.date() if hasattr(jour, "date") else jour
         if jour >= today and (r["next"] is None or jour < r["next"]):
             r["next"] = jour
+    avec_codes = any(r["codes"] for r in lignes.values())
     for r in lignes.values():
         r["status"] = status(r["key"], cfg)
-        r["evenement"] = est_evenement(r["key"], r["codes"], cfg)
+        r["evenement"] = est_evenement(r["key"], r["codes"], cfg, avec_codes)
         if r["evenement"]:
             r["labos"] = 0
     return sorted(lignes.values(), key=lambda r: plain(r["name"]))
@@ -103,12 +160,12 @@ def evenements(events, cfg):
     return {r["key"] for r in inventory(events, cfg) if r["evenement"]}
 
 
-def evenement_de(ev, cfg):
+def evenement_de(ev, cfg, codes_utilises=True):
     """Cette séance appartient-elle à un événement ? (les séances ajoutées à la main n'en sont jamais)"""
     if ev.manuel:
         return False
     k = key(ev, cfg)
-    return est_evenement(k, {ev.subject()[0]} - {None}, cfg)
+    return est_evenement(k, {ev.subject()[0]} - {None}, cfg, codes_utilises)
 
 
 def same_name(rows):

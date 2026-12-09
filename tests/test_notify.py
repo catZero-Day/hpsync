@@ -32,10 +32,9 @@ def test_valider_valeurs_par_defaut():
         {"smtp_utilisateur": "etu@gmail.com, autre@gmail.com"},
         {"smtp_utilisateur": ""},
         {"smtp_serveur": "smtp.example.test"},  # serveur imposé
-        {"mail_a": "ami@example.test"},  # seulement Gmail ou l'école
-        {"mail_a": "x@henallux.be.example.test"},
-        {"mail_a": "x@fauxhenallux.be"},
-        {"mail_a": "a@gmail.com, b@gmail.com"},
+        {"mail_a": "pas une adresse"},
+        {"mail_a": "sans-arobase.example.test"},
+        {"mail_a": "a@gmail.com, b@gmail.com"},  # une seule adresse
     ],
 )
 def test_valider_refuse(changement):
@@ -50,8 +49,8 @@ def test_valider_impose_gmail_starttls_et_soi_meme():
     assert notify.valider({**MAIL, "smtp_utilisateur": "Etu@GoogleMail.com", "smtp_serveur": "SMTP.GMAIL.COM"})["mail"]
 
 
-@pytest.mark.parametrize("cible", ["etu@student.henallux.be", "etu@henallux.be", "autre@gmail.com", "Etu@HENALLUX.BE"])
-def test_reception_sur_l_ecole_ou_gmail(cible):
+@pytest.mark.parametrize("cible", ["etu@student.ecole.example.test", "etu@univ.fr", "autre@gmail.com", "Etu@UNIVERSITE.EDU"])
+def test_reception_sur_n_importe_quelle_adresse(cible):
     n = notify.valider({**MAIL, "mail_a": cible})
     assert n["mail_a"] == cible and n["mail_de"] == ADRESSE
 
@@ -175,20 +174,20 @@ def test_mail_vers_gmail_chiffre_avant_le_mot_de_passe(smtp):
 
 
 def test_mail_vers_l_adresse_de_l_ecole(smtp):
-    COURRIEL(notify.valider({**MAIL, "mail_a": "etu@student.henallux.be"}), "s", ["x"])
+    COURRIEL(notify.valider({**MAIL, "mail_a": "etu@student.ecole.example.test"}), "s", ["x"])
     envoi = smtp.instances[0]
-    assert envoi.msg["To"] == "etu@student.henallux.be" and envoi.msg["From"] == ADRESSE
+    assert envoi.msg["To"] == "etu@student.ecole.example.test" and envoi.msg["From"] == ADRESSE
     assert envoi.actions[-1] == ("login", ADRESSE, "mdp")
 
 
-def test_mail_ignore_un_serveur_force_et_refuse_un_destinataire_hors_liste(smtp):
+def test_mail_ignore_un_serveur_force_et_refuse_plusieurs_destinataires(smtp):
     # même un dict qui n'est pas passé par valider ne peut pas viser un autre serveur ou destinataire
     base = notify.valider(MAIL)
     COURRIEL({**base, "smtp_serveur": "pirate.example.test", "smtp_port": 25}, "s", ["x"])
     envoi = smtp.instances[0]
     assert (envoi.hote, envoi.port) == ("smtp.gmail.com", 587)
     with pytest.raises(HpError):
-        COURRIEL({**base, "mail_a": "victime@example.test"}, "s", ["x"])
+        COURRIEL({**base, "mail_a": "victime@example.test, autre@example.test"}, "s", ["x"])
     assert len(smtp.instances) == 1
 
 
@@ -384,10 +383,10 @@ def test_enregistrer_alertes_met_le_mot_de_passe_au_trousseau(appli, monkeypatch
     texte = appli.chemin.read_text()
     assert "secret" not in texte and "smtp.gmail.com" in texte
     assert config.load(appli.chemin).notif["mail_a"] == ADRESSE
-    gui.enregistrer_alertes(appli, corps(mail_a="etu@student.henallux.be"))
-    assert config.load(appli.chemin).notif["mail_a"] == "etu@student.henallux.be"
+    gui.enregistrer_alertes(appli, corps(mail_a="etu@student.ecole.example.test"))
+    assert config.load(appli.chemin).notif["mail_a"] == "etu@student.ecole.example.test"
     with pytest.raises(HpError):
-        gui.enregistrer_alertes(appli, corps(mail_a="ami@example.test"))
+        gui.enregistrer_alertes(appli, corps(mail_a="pas une adresse"))
 
 
 def test_enregistrer_alertes_sans_mot_de_passe_connu_refuse(appli, monkeypatch):

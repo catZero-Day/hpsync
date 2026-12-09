@@ -5,6 +5,7 @@ from datetime import datetime, time, timedelta
 from typing import NamedTuple
 
 from . import clean, courses, message
+from .parse import plain
 
 SERRE_MINUTES = 15  # moins que ça entre deux séances : à peine le temps de changer de salle
 JOURNEE_LONGUE_HEURES = 8  # présence de la première à la dernière séance
@@ -21,15 +22,15 @@ class Seance(NamedTuple):
 
 
 def est_examen(ev):
-    """Seule l'étiquette d'HyperPlanning compte : le type de la séance commence par "Examen"."""
-    return (ev.fields.get("type") or "").strip().lower().startswith("examen")
+    """Seule l'étiquette d'HyperPlanning compte : le type de la séance commence par "Exam" (Examen, Exam...)."""
+    return plain((ev.fields.get("type") or "").strip()).startswith("exam")
 
 
-def genre(ev, cfg):
+def genre(ev, cfg, codes_utilises=True):
     """Examen, Événement, Labo, Asynchrone ou Cours. L'examen prime : le TOEIC est un événement mais reste un examen."""
     if est_examen(ev):
         return "Examen"
-    if courses.evenement_de(ev, cfg):
+    if courses.evenement_de(ev, cfg, codes_utilises):
         return "Événement"
     if courses.est_labo(ev, cfg):
         return "Labo"
@@ -137,6 +138,7 @@ def calculer(events, cfg, aujourdhui=None, maintenant=None):
         maintenant = maintenant.astimezone(cfg.tz)  # sans fuseau configuré : celui de la machine
     aujourdhui = aujourdhui or maintenant.date()
     seances = []
+    codes_utilises = courses.utilise_des_codes(events)
     for ev in events:
         if ev.kind != "cours" or ev.allday:
             continue
@@ -145,12 +147,12 @@ def calculer(events, cfg, aujourdhui=None, maintenant=None):
         heures = max((fin - debut).total_seconds(), 0) / 3600
         code, nom = ev.subject()
         nom = cfg.rename.get(code, nom)
-        seances.append(Seance(debut, heures, nom, genre(ev, cfg), ev, fin))
+        seances.append(Seance(debut, heures, nom, genre(ev, cfg, codes_utilises), ev, fin))
     seances.sort(key=lambda s: s[0])
 
     evenements, par_semaine = set(), Counter()
     for debut, heures, nom, _g, ev, _fin in seances:
-        if courses.evenement_de(ev, cfg):
+        if courses.evenement_de(ev, cfg, codes_utilises):
             evenements.add(nom)
         par_semaine[(debut.date() - timedelta(days=debut.weekday())).isoformat()] += heures
 

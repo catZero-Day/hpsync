@@ -33,8 +33,9 @@ def title(ev, cfg):
     texte = f"{nom} · {memo}" if _memo_utile(memo, nom) else nom
 
     type_ = ev.fields.get("type", "").strip()
-    if plain(type_).startswith("examen"):
-        genre = type_[len("examen"):].strip().lower()
+    examen = re.match(r"exam\w*", plain(type_))
+    if examen:
+        genre = type_[examen.end():].strip().lower()
         texte = f"EXAMEN {genre} · {texte}" if genre else f"EXAMEN · {texte}"
     elif plain(type_).startswith("asynchrone"):
         texte += " (asynchrone)"
