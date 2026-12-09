@@ -607,3 +607,12 @@ def test_lanceur_sans_console_affiche_l_erreur_dans_une_boite(ouvrir, monkeypatc
     gui.messagebox.showerror.assert_called_once_with("hpsync", "pas d'affichage")
     monkeypatch.setattr(gui, "run", lambda args: None)
     assert gui.main() == 0
+
+
+def test_une_seule_page_est_affichee_a_la_fois(ouvrir, app, tmp_path):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    fen.pages = {nom: MagicMock() for nom in fen.pages}  # le faux ttk rend le même objet pour toutes les pages
+    fen._aller("agenda")
+    assert fen.pages["agenda"].grid.called and not fen.pages["agenda"].grid_remove.called
+    assert all(p.grid_remove.called and not p.grid.called for n, p in fen.pages.items() if n != "agenda")

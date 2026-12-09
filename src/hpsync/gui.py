@@ -702,7 +702,7 @@ class Fenetre:
         if sous:
             lab = ttk.Label(p, text=sous, style="Sous.TLabel")
             lab.grid(row=1, column=0, sticky="w", pady=(4, 0))
-            p.bind("<Configure>", lambda e: lab.configure(wraplength=max(e.width - 20, 200)))
+            p.bind("<Configure>", lambda e: self._renvoi(lab, e.width - 20, 200))
         p.grid(row=0, column=0, sticky="nsew")
         return p
 
@@ -856,12 +856,30 @@ class Fenetre:
         return p
 
     def _montrer_onglet(self):
-        self.vues[self.onglet_stats.get()].tkraise()
+        choisie = self.onglet_stats.get()
+        for nom, vue in self.vues.items():
+            if nom != choisie:
+                vue.grid_remove()
+        self.vues[choisie].grid()
 
     def _graphe(self, nom, canevas, dessin):
         """Un graphique redessiné à la bonne largeur dès que la fenêtre est mise en place ou redimensionnée."""
         self.graphes[nom] = (canevas, dessin)
-        canevas.bind("<Configure>", lambda e: dessin(canevas, self.donnees_graphes.get(nom), e.width))
+        derniere = {"largeur": None}
+
+        def redessiner(e):
+            if e.width != derniere["largeur"]:  # seule la largeur compte : on évite de tout redessiner pour rien
+                derniere["largeur"] = e.width
+                dessin(canevas, self.donnees_graphes.get(nom), e.width)
+
+        canevas.bind("<Configure>", redessiner)
+
+    @staticmethod
+    def _renvoi(etiquette, largeur, minimum):
+        """Largeur de retour à la ligne d'un libellé, modifiée seulement si elle change (sinon la mise en page boucle)."""
+        largeur = max(largeur, minimum)
+        if str(etiquette.cget("wraplength")) != str(largeur):
+            etiquette.configure(wraplength=largeur)
 
     def _tableau(self, parent, colonnes):
         """Un tableau avec barre de défilement et lignes alternées. colonnes : (id, titre, largeur en caractères, ancre, extensible)."""
@@ -1241,7 +1259,7 @@ class Fenetre:
         bas = tk.Label(cadre, textvariable=detail, bg=FOND_TUILE, fg=GRIS, anchor="nw", justify="left", wraplength=150)
         bas.pack(fill="x")
         # le texte du bas passe à la ligne selon la largeur réelle de la tuile
-        cadre.bind("<Configure>", lambda e: [x.configure(wraplength=max(e.width - 20, 80)) for x in (haut, bas)])
+        cadre.bind("<Configure>", lambda e: [self._renvoi(x, e.width - 20, 80) for x in (haut, bas)])
         return valeur, detail
 
     def _page_accueil(self):
@@ -1317,7 +1335,12 @@ class Fenetre:
 
     def _aller(self, nom):
         self.page = nom
-        self.pages[nom].tkraise()
+        # Une seule page est affichée : des pages empilées et toutes visibles sont redessinées
+        # à chaque pixel de redimensionnement et laissent des traces sous Windows.
+        for autre, page in self.pages.items():
+            if autre != nom:
+                page.grid_remove()
+        self.pages[nom].grid()
         self.message.set("")
         configuree = self.app.configuree
         self.btn_lien.configure(text="Enregistrer" if configuree else "Suivant")
