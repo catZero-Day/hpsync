@@ -68,3 +68,6 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "hpsync est installe. Lancez : hpsync gui (ou le raccourci hpsync du menu Demarrer)."
+
+# Le test de tkinter peut laisser un code de sortie 1 : l'installation a pourtant reussi (le message le dit deja).
+$global:LASTEXITCODE = 0

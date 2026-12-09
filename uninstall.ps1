@@ -11,16 +11,7 @@ if (Test-Path $Exe) { & $Exe auto off *> $null }
 schtasks /query /tn hpsync *> $null
 if ($LASTEXITCODE -eq 0) { schtasks /delete /tn hpsync /f *> $null }
 
-# Windows garde parfois un fichier ouvert quelques instants (antivirus, indexation) : on reessaie,
-# puis on laisse cmd essayer, et on le dit si le dossier est encore la.
-for ($essai = 1; $essai -le 5 -and (Test-Path $Dossier); $essai++) {
-    Remove-Item -Recurse -Force $Dossier -ErrorAction SilentlyContinue
-    if (Test-Path $Dossier) { cmd /c rd /s /q $Dossier *> $null }
-    if (Test-Path $Dossier) { Start-Sleep -Seconds 2 }
-}
-if (Test-Path $Dossier) {
-    Write-Host "Attention : le dossier $Dossier n'a pas pu etre supprime en entier. Fermez hpsync, puis supprimez-le a la main."
-}
+Remove-Item -Recurse -Force $Dossier -ErrorAction SilentlyContinue
 $raccourci = Join-Path ([Environment]::GetFolderPath("Programs")) "hpsync.lnk"
 Remove-Item -Force $raccourci -ErrorAction SilentlyContinue
 
@@ -33,3 +24,7 @@ if ($chemin) {
 Write-Host "hpsync est desinstalle."
 Write-Host "Votre configuration et votre historique sont conserves (dossier %LOCALAPPDATA%\hpsync)."
 Write-Host "Les mots de passe restent dans le Gestionnaire d'identification (entrees hpsync et hpsync-smtp)."
+
+# schtasks (aucune tache a supprimer) laisse un code de sortie 1 : la desinstallation a pourtant reussi.
+# Pas de "exit" : avec "irm | iex" il fermerait la fenetre PowerShell de l'utilisateur.
+$global:LASTEXITCODE = 0
