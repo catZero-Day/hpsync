@@ -41,30 +41,27 @@ CIBLES = [
 ]
 NOMS_CIBLES = dict(CIBLES)
 AIDES = {
-    "apple": "Créez d'abord un agenda iCloud vide, et un mot de passe pour app sur appleid.apple.com.",
-    "google": "Le fichier est à importer dans Google Agenda (Paramètres, Importer et exporter).",
-    "caldav": "Créez d'abord un agenda vide, et utilisez un mot de passe d'application.",
+    "apple": "Créez un agenda iCloud vide et un mot de passe d'app sur appleid.apple.com.",
+    "google": "Importez le fichier dans Google Agenda (Paramètres, Importer et exporter).",
+    "caldav": "Créez un agenda vide et un mot de passe d'application.",
     "fichier": "",
 }
 
-LATERAL = "#18223d"
-LAT_ACTIF = "#273662"
-LAT_SURVOL = "#202c50"
-LAT_TEXTE = "#c4cde2"
-LAT_TITRE = "#7f8bab"  # titres de section et version, discrets
-LAT_BARRE = "#6ea8fe"  # liseré de la page ouverte
-BORDURE = "#dfe3ea"
-BLEU = "#2f6fd0"
-BLEU_FONCE = "#2459a8"
-VERT = "#1e7e34"
-ORANGE = "#b45309"
-GRIS = "#6b7280"
-TEXTE = "#1f2328"
+LATERAL = "#f5f5f7"
+LAT_ACTIF = "#e2e2e8"
+LAT_SURVOL = "#ebebf0"
+LAT_TEXTE = "#1d1d1f"
+LAT_TITRE = "#86868b"  # titres de section, discrets
+BORDURE = "#e5e5ea"
+BLEU = "#0071e3"
+BLEU_FONCE = "#005bb5"
+VERT = "#248a3d"
+ORANGE = "#b25000"
+GRIS = "#6e6e73"
+TEXTE = "#1d1d1f"
 BLANC = "#ffffff"
 FOND_SV = "#fafafa"  # fond du thème clair de sv-ttk
-FOND_TUILE = "#f3f5f9"
-VERT_TUILE = "#0f9d77"
-VIOLET_TUILE = "#7c5cd6"
+FOND_TUILE = "#f5f5f7"
 
 
 class TrousseauIndisponible(HpError):
@@ -405,8 +402,8 @@ def _compteurs(e):
     return ", ".join(morceaux) if morceaux else "aucun changement"
 
 
-def tableau_de_bord(app, frequence="", maintenant=None):
-    """Tout ce que l'accueil affiche, en texte : dernier passage, compteurs, options actives."""
+def tableau_de_bord(maintenant=None):
+    """Tout ce que l'accueil affiche, en texte : dernier passage et dernier changement."""
     journal = activite.lire()
     dernier = journal["dernier"]
     if dernier:
@@ -414,27 +411,13 @@ def tableau_de_bord(app, frequence="", maintenant=None):
         etat = ETATS.get(dernier["etat"], dernier["etat"])
         detail = dernier["message"] if dernier["etat"] == "erreur" else _compteurs(dernier)
     else:
-        quand, etat, detail = "jamais", "Pas encore de mise à jour", "lancez-en une pour commencer"
+        quand, etat, detail = "jamais", "", ""
     changement = journal["dernier_changement"]
-    sortie = app.data.get("output", {})
-    sync = sortie.get("mode") == "sync"
-    alertes = app.data.get("notify", {})
-    options = [("Destination", NOMS_CIBLES.get(sortie.get("cible"), "Agenda") + (f", agenda \"{app.data.get('caldav', {}).get('calendar', '')}\"" if sync else f", {Path(sortie.get('file', '')).name}"))]
-    if sync:
-        options.append(("Mise à jour auto", frequence or "désactivée"))
-    options += [
-        ("Bulle", "activée" if alertes.get("bulle", True) else "désactivée"),
-        ("Son", "activé" if alertes.get("son", True) and alertes.get("bulle", True) else "désactivé"),
-        ("Mail", f"activée, vers {alertes.get('mail_a') or alertes.get('smtp_utilisateur', '')}" if alertes.get("mail") else "désactivée"),
-        ("Cours suivis", str(len(app.data.get("filter", {}).get("include", [])))),
-        ("Séances ajoutées", str(len(app.data.get("manual", [])))),
-    ]
     return {
         "derniere": quand,
         "etat": etat,
         "detail": detail,
         "dernier_changement": depuis(changement["date"], maintenant) if changement else "aucun",
-        "options": options,
         "derniers": journal["derniers"][:8],
     }
 
@@ -527,24 +510,6 @@ def court_texte(texte, n):
     return texte if len(texte) <= n else texte[: n - 1].rstrip() + "\u2026"
 
 
-def resume(app):
-    sortie = app.data.get("output", {})
-    morceaux = [NOMS_CIBLES.get(sortie.get("cible"), "Agenda")]
-    if sortie.get("mode") == "sync":
-        morceaux.append(f"agenda \"{app.data.get('caldav', {}).get('calendar', '')}\"")
-    else:
-        morceaux.append(sortie.get("file", ""))
-    n = len(app.data.get("filter", {}).get("include", []))
-    morceaux.append(f"{n} cours suivi{'s' if n > 1 else ''}")
-    alertes = app.data.get("notify", {})
-    if alertes.get("bulle", True) or alertes.get("mail"):
-        morceaux.append("alertes " + ("bulle et mail" if alertes.get("bulle", True) and alertes.get("mail") else "mail" if alertes.get("mail") else "bulle"))
-    ajoutes = len(app.data.get("manual", []))
-    if ajoutes:
-        morceaux.append(f"{ajoutes} séance{'s' if ajoutes > 1 else ''} ajoutée{'s' if ajoutes > 1 else ''}")
-    return "  ·  ".join(m for m in morceaux if m)
-
-
 class Fenetre:
     def __init__(self, app):
         self.app = app
@@ -557,7 +522,6 @@ class Fenetre:
         self.premiere = False
         self.photos = []
         self.actions = []
-        self.noms_options, self.valeurs_options = [], []
         self.racine = tk.Tk()
         self.racine.report_callback_exception = self._erreur_inattendue
         self.compact = self.racine.winfo_screenheight() < 900
@@ -586,11 +550,9 @@ class Fenetre:
         self.al_a = tk.StringVar()
         self.alerte = tk.StringVar()
         self.statut = tk.StringVar()
-        self.resume = tk.StringVar()
         self.freq = tk.StringVar(value="Toutes les 6 heures")
         self.auto_actif = tk.BooleanVar(value=False)
         self.auto_statut = tk.StringVar()
-        self.auto_texte = ""
         self.tuiles = {}
         self.stat_tuiles = {}
         self.labos = bool(app.data.get("filter", {}).get("labo_minutes"))  # repérage des labos choisi dans la config
@@ -601,7 +563,7 @@ class Fenetre:
         self.racine.columnconfigure(1, weight=1)
         self.racine.rowconfigure(0, weight=1)
         self._lateral()
-        self.contenu = ttk.Frame(self.racine, padding=(40, 20 if self.compact else 32, 40, 8 if self.compact else 16))
+        self.contenu = ttk.Frame(self.racine, padding=(40, 24 if self.compact else 40, 40, 8 if self.compact else 16))
         self.contenu.grid(row=0, column=1, sticky="nsew")
         self.contenu.columnconfigure(0, weight=1)
         self.contenu.rowconfigure(0, weight=1)
@@ -660,7 +622,7 @@ class Fenetre:
         gras = base.copy()
         gras.configure(weight="bold")
         titre = base.copy()
-        titre.configure(size=22, weight="bold")
+        titre.configure(size=24, weight="bold")
         souligne = base.copy()
         souligne.configure(underline=True)
         tableau = base.copy()
@@ -670,7 +632,7 @@ class Fenetre:
         grand = base.copy()
         grand.configure(size=16, weight="bold")
         tuile = base.copy()
-        tuile.configure(size=14, weight="bold")
+        tuile.configure(size=20, weight="bold")
         petit = base.copy()
         petit.configure(size=9, weight="bold")
         self.polices = {"grand": grand, "gras": gras, "titre": titre, "souligne": souligne, "tableau": tableau, "entete": entete, "tuile": tuile, "petit": petit}
@@ -715,37 +677,29 @@ class Fenetre:
         self.lateral.grid(row=0, column=0, sticky="ns")
         self.lateral.grid_propagate(False)  # la largeur reste celle de la barre, quel que soit le texte
         self.lateral.columnconfigure(0, weight=1)
-        self.lateral.rowconfigure(99, weight=1)
-        marque = tk.Frame(self.lateral, bg=LATERAL)
-        marque.grid(row=0, column=0, sticky="ew", padx=28, pady=(24, 10))
-        tk.Label(marque, text="hpsync", bg=LATERAL, fg="#ffffff", font=self.polices["titre"], anchor="w").pack(fill="x")
-        tk.Label(marque, text="HyperPlanning", bg=LATERAL, fg=LAT_TITRE, anchor="w", font=self.polices["tableau"]).pack(fill="x")
+        tk.Label(self.lateral, text="hpsync", bg=LATERAL, fg=LAT_TEXTE, font=self.polices["grand"], anchor="w").grid(row=0, column=0, sticky="ew", padx=28, pady=(30, 14))
         self.nav, self.nav_cadres = {}, {}
         for nom in ("accueil", "cours", "groupes", "stats", "manuel", "alertes", "agenda", "lien", "maj"):
             cadre = tk.Frame(self.lateral, bg=LATERAL)
-            barre = tk.Frame(cadre, bg=LATERAL, width=4)
-            barre.pack(side="left", fill="y")
-            lab = tk.Label(cadre, bg=LATERAL, fg=LAT_TEXTE, anchor="w", padx=24, pady=11, font="TkDefaultFont")
-            lab.pack(side="left", fill="x", expand=True)
+            lab = tk.Label(cadre, bg=LATERAL, fg=LAT_TEXTE, anchor="w", padx=14, pady=8, font="TkDefaultFont")
+            lab.pack(fill="x", expand=True)
             for morceau in (cadre, lab):
                 morceau.bind("<Button-1>", lambda e, n=nom: self._nav(n))
                 morceau.bind("<Enter>", lambda e, n=nom: self._survol_nav(n, True))
                 morceau.bind("<Leave>", lambda e, n=nom: self._survol_nav(n, False))
             self.nav[nom] = lab
-            self.nav_cadres[nom] = (cadre, barre)
+            self.nav_cadres[nom] = cadre
         self.nav_titres = {
             titre: tk.Label(self.lateral, text=titre, bg=LATERAL, fg=LAT_TITRE, anchor="w", padx=28, font=self.polices["petit"])
-            for titre in ("MON HORAIRE", "RÉGLAGES", "INSTALLATION")
+            for titre in ("Horaire", "Réglages", "Installation")
         }
-        tk.Label(self.lateral, text=f"Version {__version__}", bg=LATERAL, fg=LAT_TITRE, anchor="w", padx=28, pady=14, font=self.polices["tableau"]).grid(row=100, column=0, sticky="ew")
+        tk.Frame(self.lateral, bg=BORDURE, width=1).place(relx=1.0, rely=0, relheight=1, anchor="ne")  # fin trait de séparation, créé en dernier : il reste au-dessus
 
     def _peindre_nav(self, nom, etat):
         """etat : actif (page ouverte), survol ou repos."""
         fond = {"actif": LAT_ACTIF, "survol": LAT_SURVOL}.get(etat, LATERAL)
-        cadre, barre = self.nav_cadres[nom]
-        cadre.configure(bg=fond)
-        barre.configure(bg=LAT_BARRE if etat == "actif" else fond)
-        self.nav[nom].configure(bg=fond, fg="#ffffff" if etat == "actif" else LAT_TEXTE)
+        self.nav_cadres[nom].configure(bg=fond)
+        self.nav[nom].configure(bg=fond)
 
     def _survol_nav(self, nom, dedans):
         if self.app.configuree and nom != self.page:
@@ -754,28 +708,28 @@ class Fenetre:
     def _maj_nav(self):
         configuree = self.app.configuree
         sections = (
-            [(None, ["accueil"]), ("MON HORAIRE", ["cours", "groupes", "manuel", "stats"]), ("RÉGLAGES", ["alertes", "agenda", "lien", "maj"])]
+            [(None, ["accueil"]), ("Horaire", ["cours", "groupes", "manuel", "stats"]), ("Réglages", ["alertes", "agenda", "lien", "maj"])]
             if configuree
-            else [("INSTALLATION", ["lien", "cours", "agenda"])]
+            else [("Installation", ["lien", "cours", "agenda"])]
         )
         textes = (
             {"accueil": "Accueil", "cours": "Mes cours", "groupes": "Groupes", "stats": "Statistiques", "manuel": "Cours ajoutés", "alertes": "Alertes", "agenda": "Agenda", "lien": "Lien", "maj": "Mise à jour"}
             if configuree
             else {"lien": "1   Lien", "cours": "2   Cours", "agenda": "3   Agenda"}
         )
-        for cadre, _barre in self.nav_cadres.values():
+        for cadre in self.nav_cadres.values():
             cadre.grid_remove()
         for titre in self.nav_titres.values():
             titre.grid_remove()
         ligne = 1
         for titre, noms in sections:
             if titre:
-                self.nav_titres[titre].grid(row=ligne, column=0, sticky="ew", pady=(14, 2))
+                self.nav_titres[titre].grid(row=ligne, column=0, sticky="ew", pady=(18, 4))
                 ligne += 1
             for nom in noms:
                 self.nav[nom].configure(text=textes[nom], cursor="hand2" if configuree else "arrow")
                 self._peindre_nav(nom, "actif" if nom == self.page else "repos")
-                self.nav_cadres[nom][0].grid(row=ligne, column=0, sticky="ew")
+                self.nav_cadres[nom].grid(row=ligne, column=0, sticky="ew", padx=10, pady=1)
                 ligne += 1
 
     def _nav(self, nom):
@@ -816,11 +770,10 @@ class Fenetre:
         return bas
 
     def _page_lien(self):
-        p = self._page("Lien HyperPlanning", "Copiez votre lien iCal, puis collez-le ici.")
-        ttk.Label(p, text="Sur le site HyperPlanning de votre école, ouvrez votre emploi du temps. Exemple :", style="Sous.TLabel").grid(row=2, column=0, sticky="w", pady=(16, 0))
+        p = self._page("Lien", "Collez le lien iCal de votre emploi du temps.")
 
         images = ttk.Frame(p)
-        images.grid(row=3, column=0, sticky="w", pady=16)
+        images.grid(row=3, column=0, sticky="w", pady=(20, 16))
         for colonne, (fichier, legende) in enumerate([("etape1.png", "1. Cliquez sur .ical"), ("etape2.png", "2. Copier l'adresse")]):
             case = self._carte(images)
             case.grid(row=0, column=colonne, padx=(0, 20), sticky="n")
@@ -850,8 +803,8 @@ class Fenetre:
         return p
 
     def _page_maj(self):
-        p = self._page("Mise à jour", "Cherche une nouvelle version de hpsync sur GitHub, seulement quand vous cliquez sur Vérifier.")
-        ttk.Label(p, text=f"Version installée : {__version__}", style="Section.TLabel").grid(row=2, column=0, sticky="w", pady=(20, 0))
+        p = self._page("Mise à jour")
+        ttk.Label(p, text=f"Version {__version__}", style="Section.TLabel").grid(row=2, column=0, sticky="w", pady=(20, 0))
         ttk.Label(p, textvariable=self.maj_etat).grid(row=3, column=0, sticky="w", pady=(8, 0))
         self.lien_maj = ttk.Label(p, text="Voir les nouveautés", style="Lien.TLabel", cursor="hand2")
         self.lien_maj.bind("<Button-1>", lambda e: self.maj_tag and webbrowser.open(maj.page_de_la_version(self.maj_tag)))
@@ -891,7 +844,7 @@ class Fenetre:
         if not messagebox.askyesno("hpsync", f"Installer la version {self.maj_tag.lstrip('v')} ?\nhpsync devra ensuite être fermé puis rouvert."):
             return
         etiquette = self.maj_tag
-        self.maj_etat.set("Installation en cours, cela peut prendre une minute...")
+        self.maj_etat.set("Installation...")
         self._en_fond(lambda: maj.installer(etiquette), self._apres_installation, lambda e: self.maj_etat.set("Installation échouée.") or False)
 
     def _apres_installation(self, installee):
@@ -910,7 +863,7 @@ class Fenetre:
             messagebox.showinfo("hpsync", "Le presse-papiers est vide.")
 
     def _page_cours(self):
-        p = self._page("Mes cours", "Triés par nombre de séances. Décochez ce que vous ne suivez pas.")
+        p = self._page("Mes cours", "Décochez ce que vous ne suivez pas.")
         p.rowconfigure(3, weight=1)
         barre = ttk.Frame(p)
         barre.grid(row=2, column=0, sticky="e", pady=(8, 8))
@@ -973,19 +926,19 @@ class Fenetre:
         hero = tk.Frame(vue, bg=FOND_TUILE, padx=16, pady=6 if self.compact else 10)
         hero.grid(row=0, column=0, columnspan=2, sticky="ew")
         self.hero = [tk.StringVar() for _ in range(3)]
-        tk.Label(hero, textvariable=self.hero[0], bg=FOND_TUILE, fg=TEXTE, anchor="w", font=self.polices["grand"]).pack(fill="x")
-        tk.Label(hero, textvariable=self.hero[1], bg=FOND_TUILE, fg=TEXTE, anchor="w").pack(fill="x")
-        tk.Label(hero, textvariable=self.hero[2], bg=FOND_TUILE, fg=GRIS, anchor="w").pack(fill="x", pady=(4, 0))
+        lignes_hero = [
+            tk.Label(hero, textvariable=self.hero[0], bg=FOND_TUILE, fg=TEXTE, anchor="w", justify="left", font=self.polices["grand"]),
+            tk.Label(hero, textvariable=self.hero[1], bg=FOND_TUILE, fg=TEXTE, anchor="w", justify="left"),
+            tk.Label(hero, textvariable=self.hero[2], bg=FOND_TUILE, fg=GRIS, anchor="w", justify="left"),
+        ]
+        for etiquette, haut in zip(lignes_hero, (0, 0, 4)):
+            etiquette.pack(fill="x", pady=(haut, 0))
+        hero.bind("<Configure>", lambda e: [self._renvoi(x, e.width - 40, 200) for x in lignes_hero])
         tuiles = ttk.Frame(vue)
         tuiles.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(10, 0))
-        titres = (
-            ("avenir", "À venir", BLEU),
-            ("semaine", "Cette semaine", VERT_TUILE),
-            *((("labos", "Labos", VIOLET_TUILE),) if self.labos else ()),
-            ("examen", "Examens", ORANGE),
-        )
-        for i, (nom, titre, couleur) in enumerate(titres):
-            self.stat_tuiles[nom] = self._tuile(tuiles, i, titre, couleur)
+        titres = (("avenir", "À venir"), ("semaine", "Cette semaine"), *((("labos", "Labos"),) if self.labos else ()), ("examen", "Examens"))
+        for i, (nom, titre) in enumerate(titres):
+            self.stat_tuiles[nom] = self._tuile(tuiles, i, titre)
         self.libres_texte = tk.StringVar()
         ttk.Label(vue, textvariable=self.libres_texte, style="Sous.TLabel", justify="left", wraplength=900).grid(row=2, column=0, columnspan=2, sticky="w", pady=(14, 0))
 
@@ -1127,7 +1080,7 @@ class Fenetre:
         if not libres:
             return ""
         montres = ", ".join(_fr(d)[:5] for d in libres[:8]) + (f" et {len(libres) - 8} autres" if len(libres) > 8 else "")
-        return f"Jours de semaine sans cours d'ici quatre semaines : {montres}."
+        return f"Jours sans cours, 4 prochaines semaines : {montres}."
 
     def _remplir_table(self, table, lignes):
         table.delete(*table.get_children())
@@ -1151,16 +1104,12 @@ class Fenetre:
             table.column(col, width=largeur, minwidth=largeur, anchor=ancre, stretch=etire)
 
     def _page_groupes(self):
-        p = self._page(
-            "Groupes",
-            "Un cours existe en plusieurs groupes et vous n'êtes que dans l'un ? Ignorez l'autre par un mot : "
-            "les séances qui le contiennent ne sont plus dans votre agenda ni dans les statistiques.",
-        )
+        p = self._page("Groupes", "Ignorez les séances qui contiennent un mot, par exemple un groupe.")
         p.rowconfigure(2, weight=1)
         cadre, self.table_groupes = self._tableau(p, [("mot", "Mot ignoré", 16, "w", True), ("cours", "Cours", 22, "w", True), ("sauf", "Sauf si", 12, "w", False), ("n", "Séances", 9, "e", False)])
         self.table_groupes.configure(selectmode="browse")
         cadre.grid(row=2, column=0, sticky="nsew", pady=(16, 0))
-        self.vide_groupes = self._vide(self.table_groupes, "Aucune règle pour le moment.")
+        self.vide_groupes = self._vide(self.table_groupes, "Aucune règle.")
         boutons = ttk.Frame(p)
         boutons.grid(row=3, column=0, sticky="w", pady=12)
         self.btn_regle = ttk.Button(boutons, text="Ajouter une règle", style="Accent.TButton", command=self._dialogue_regle)
@@ -1215,7 +1164,7 @@ class Fenetre:
         fen.configure(background=self.fond, padx=28, pady=24)
         fen.transient(self.racine)
         cours, mot, sauf = tk.StringVar(value=TOUS_LES_COURS), tk.StringVar(), tk.StringVar()
-        apercu = tk.StringVar(value="Tapez un mot, par exemple un groupe (G2, TD2...).")
+        apercu = tk.StringVar(value="Tapez un mot, par exemple TD2.")
         ttk.Label(fen, text="Cours").grid(row=0, column=0, sticky="w", padx=(0, 16), pady=5)
         champ_cours = ttk.Combobox(fen, textvariable=cours, values=list(cles), state="readonly", width=34)
         champ_cours.grid(row=0, column=1, sticky="ew", pady=5)
@@ -1249,16 +1198,16 @@ class Fenetre:
 
     def _texte_apercu(self, brut):
         if not str(brut.get("mot", "")).strip():
-            return "Tapez un mot, par exemple un groupe (G2, TD2...)."
+            return "Tapez un mot, par exemple TD2."
         try:
             n, total, exemples = apercu_regle(self.app, brut)
         except HpError as e:
             return str(e)
         if n == 0:
-            return "Aucune séance ne contient ce mot : la règle ne changerait rien."
+            return "Aucune séance ne contient ce mot."
         texte = f"{n} séance{'s' if n > 1 else ''} sur {total} {'seraient ignorées' if n > 1 else 'serait ignorée'}."
         if n == total:
-            texte += " Attention : toutes les séances concernées disparaîtraient."
+            texte += " Toutes les séances concernées disparaîtraient."
         return texte + "\n" + "\n".join(exemples)
 
     def _enregistrer_regle(self, brut, fen=None):
@@ -1270,17 +1219,17 @@ class Fenetre:
         if fen is not None:
             fen.destroy()
         self._remplir_groupes()
-        self.message.set("Règle enregistrée. Le prochain passage met l'agenda à jour.")
+        self.message.set("Enregistré.")
 
     def _page_manuel(self):
-        p = self._page("Cours ajoutés", "Pour un cours qui n'est pas dans votre horaire HyperPlanning. Une ligne par séance.")
+        p = self._page("Cours ajoutés", "Séances absentes de votre horaire.")
         p.rowconfigure(2, weight=1)
         self.table = ttk.Treeview(p, columns=("nom", "jour", "heures", "salle"), show="headings", height=9, selectmode="browse")
         for col, titre, largeur in (("nom", "Cours", 230), ("jour", "Date", 170), ("heures", "Heures", 120), ("salle", "Salle", 110)):
             self.table.heading(col, text=titre, anchor="w")
             self.table.column(col, width=largeur, anchor="w")
         self.table.grid(row=2, column=0, sticky="nsew", pady=(16, 0))
-        self.vide_manuel = self._vide(self.table, "Aucune séance ajoutée pour le moment.")
+        self.vide_manuel = self._vide(self.table, "Aucune séance ajoutée.")
         boutons = ttk.Frame(p)
         boutons.grid(row=3, column=0, sticky="w", pady=12)
         self.btn_ajout = ttk.Button(boutons, text="Ajouter une séance", style="Accent.TButton", command=lambda: self._dialogue_manuel(None))
@@ -1387,13 +1336,13 @@ class Fenetre:
             self._dialogue_manuel(None, {k: brut[k] for k in ("name", "start", "end", "location", "teacher")})
 
     def _page_alertes(self):
-        p = self._page("Alertes", "Être prévenu quand un cours change.")
+        p = self._page("Alertes")
         carte = self._carte(p)
         carte.grid(row=2, column=0, sticky="ew", pady=(16, 0))
         carte.columnconfigure(0, weight=1)
-        self.case_bulle = ttk.Checkbutton(carte, text="Bulle sur le bureau", variable=self.al_bulle)
+        self.case_bulle = ttk.Checkbutton(carte, text="Notification", variable=self.al_bulle)
         self.case_bulle.grid(row=0, column=0, sticky="w")
-        self.case_son = ttk.Checkbutton(carte, text="Avec un petit bruit discret", variable=self.al_son)
+        self.case_son = ttk.Checkbutton(carte, text="Son", variable=self.al_son)
         self.case_son.grid(row=1, column=0, sticky="w", padx=(24, 0), pady=(4, 0))
         self.case_mail = ttk.Checkbutton(carte, text="Mail", variable=self.al_mail, command=self._maj_alertes)
         self.case_mail.grid(row=2, column=0, sticky="w", pady=(12, 0))
@@ -1410,13 +1359,12 @@ class Fenetre:
             ttk.Label(self.bloc_mail, text=titre).grid(row=i, column=0, sticky="w", padx=(0, 16), pady=5)
             champ.grid(row=i, column=1, sticky="ew", pady=5)
         self.bloc_mail.grid(row=3, column=0, sticky="ew", padx=(24, 0), pady=(6, 0))
-        ttk.Label(self.bloc_mail, text="Envoi par Gmail. Réception sur l'adresse de votre choix.", style="Sous.TLabel", wraplength=520, justify="left").grid(row=4, column=0, columnspan=2, sticky="w", pady=(4, 0))
         ttk.Label(self.bloc_mail, textvariable=self.al_mdp_info, style="Ok.TLabel", wraplength=520, justify="left").grid(row=3, column=0, columnspan=2, sticky="w", pady=(4, 0))
 
         ttk.Label(p, textvariable=self.message, style="Ok.TLabel").grid(row=7, column=0, sticky="w", pady=(10, 0))
         p.rowconfigure(8, weight=1)
         bas = self._bas(p, 9)
-        self.btn_essai_bulle = ttk.Button(bas, text="Tester la bulle", command=self._essai_bulle)
+        self.btn_essai_bulle = ttk.Button(bas, text="Tester la notification", command=self._essai_bulle)
         self.btn_essai_bulle.pack(side="left", padx=(0, 8))
         self.btn_essai = ttk.Button(bas, text="Tester le mail", command=self._essai_mail)
         self.btn_essai.pack(side="left", padx=(0, 8))
@@ -1496,7 +1444,6 @@ class Fenetre:
         p = self._page("Agenda")
         radios = self._carte(p)
         radios.grid(row=2, column=0, sticky="w", pady=(16, 0))
-        ttk.Label(radios, text="Où envoyer l'horaire ?", style="Section.TLabel").pack(anchor="w", pady=(0, 6))
         for valeur, texte in CIBLES:
             ttk.Radiobutton(radios, text=texte, value=valeur, variable=self.cible, command=self._maj_cible).pack(anchor="w", pady=3)
         self.aide = ttk.Label(p, wraplength=640, justify="left", style="Sous.TLabel")
@@ -1536,14 +1483,13 @@ class Fenetre:
         self.actions += [self.retour_agenda, self.btn_agenda]
         return p
 
-    def _tuile(self, parent, colonne, titre, couleur=BLEU):
-        """Une tuile de chiffres : un liseré de couleur, le titre, la valeur en grand, un détail."""
+    def _tuile(self, parent, colonne, titre):
+        """Une tuile de chiffres : le titre en gris, la valeur en grand, un détail."""
         cadre = tk.Frame(parent, bg=FOND_TUILE)
-        cadre.grid(row=0, column=colonne, sticky="nsew", padx=(0 if colonne == 0 else 8, 0))
+        cadre.grid(row=0, column=colonne, sticky="nsew", padx=(0 if colonne == 0 else 10, 0))
         parent.columnconfigure(colonne, weight=1, uniform="tuiles")
-        tk.Frame(cadre, bg=couleur, width=4).pack(side="left", fill="y")
-        corps = tk.Frame(cadre, bg=FOND_TUILE, padx=12, pady=8)
-        corps.pack(side="left", fill="both", expand=True)
+        corps = tk.Frame(cadre, bg=FOND_TUILE, padx=16, pady=12)
+        corps.pack(fill="both", expand=True)
         valeur, detail = tk.StringVar(), tk.StringVar()
         haut = tk.Label(corps, text=titre, bg=FOND_TUILE, fg=GRIS, anchor="w", justify="left", wraplength=150)
         haut.pack(fill="x")
@@ -1551,15 +1497,15 @@ class Fenetre:
         bas = tk.Label(corps, textvariable=detail, bg=FOND_TUILE, fg=GRIS, anchor="nw", justify="left", wraplength=150)
         bas.pack(fill="x")
         # le texte du bas passe à la ligne selon la largeur réelle de la tuile
-        cadre.bind("<Configure>", lambda e: [self._renvoi(x, e.width - 44, 80) for x in (haut, bas)])
+        cadre.bind("<Configure>", lambda e: [self._renvoi(x, e.width - 36, 80) for x in (haut, bas)])
         return valeur, detail
 
     def _page_accueil(self):
-        p = self._page("Tableau de bord")
+        p = self._page("Accueil")
         tuiles = ttk.Frame(p)
         tuiles.grid(row=2, column=0, sticky="ew", pady=(16, 0))
-        for i, (nom, titre, couleur) in enumerate((("derniere", "Dernier passage", BLEU), ("changement", "Dernier changement", VERT_TUILE))):
-            self.tuiles[nom] = self._tuile(tuiles, i, titre, couleur)
+        for i, (nom, titre) in enumerate((("derniere", "Dernière mise à jour"), ("changement", "Dernier changement"))):
+            self.tuiles[nom] = self._tuile(tuiles, i, titre)
 
         boutons = ttk.Frame(p)
         boutons.grid(row=3, column=0, sticky="w", pady=(16, 0))
@@ -1569,14 +1515,8 @@ class Fenetre:
         self.btn_simuler.pack(side="left")
         self.actions += [self.btn_lancer, self.btn_simuler]
 
-        ttk.Label(p, text="Options activées", style="Section.TLabel").grid(row=4, column=0, sticky="w", pady=(20, 0))
-        carte = self._carte(p)
-        carte.grid(row=5, column=0, rowspan=2, sticky="ew", pady=(6, 0))
-        carte.columnconfigure(0, weight=1)
-        self.options = ttk.Frame(carte)
-        self.options.grid(row=0, column=0, sticky="w")
-        self.bloc_auto = ttk.Frame(carte)
-        self.bloc_auto.grid(row=1, column=0, sticky="ew", pady=(12, 0))
+        self.bloc_auto = ttk.Frame(p)
+        self.bloc_auto.grid(row=4, column=0, sticky="ew", pady=(20, 0))
         case = ttk.Checkbutton(self.bloc_auto, text="Mise à jour automatique", variable=self.auto_actif, command=self._auto_basculer)
         case.grid(row=0, column=0, sticky="w", padx=(0, 16))
         combo = ttk.Combobox(self.bloc_auto, textvariable=self.freq, values=[nom for _, nom in auto.FREQUENCES], state="readonly", width=22)
@@ -1585,10 +1525,10 @@ class Fenetre:
         ttk.Label(self.bloc_auto, textvariable=self.auto_statut, style="Sous.TLabel").grid(row=0, column=2, sticky="w", padx=(16, 0))
         self.actions += [case, combo]
 
-        p.rowconfigure(8, weight=1)
-        ttk.Label(p, text="Derniers changements d'horaire", style="Section.TLabel").grid(row=7, column=0, sticky="w", pady=(16, 0))
-        self.sortie = tk.Text(p, height=6, wrap="word", state="disabled", font="TkFixedFont", bg=BLANC, relief="flat", padx=12, pady=10, highlightthickness=1, highlightbackground=BORDURE, highlightcolor=BORDURE)
-        self.sortie.grid(row=8, column=0, sticky="nsew", pady=(6, 0))
+        p.rowconfigure(6, weight=1)
+        ttk.Label(p, text="Changements", style="Section.TLabel").grid(row=5, column=0, sticky="w", pady=(24, 0))
+        self.sortie = tk.Text(p, height=6, wrap="word", state="disabled", font="TkDefaultFont", bg=FOND_TUILE, relief="flat", padx=16, pady=12, highlightthickness=0)
+        self.sortie.grid(row=6, column=0, sticky="nsew", pady=(8, 0))
         return p
 
     # état et navigation
@@ -1860,33 +1800,17 @@ class Fenetre:
             self.message.set("Enregistré.")
 
     def _remplir_tableau(self):
-        t = tableau_de_bord(self.app, self.auto_texte)
+        t = tableau_de_bord()
         self.tuiles["derniere"][0].set(t["derniere"])
-        self.tuiles["derniere"][1].set(f"{t['etat']}, {t['detail']}")
+        self.tuiles["derniere"][1].set(", ".join(x for x in (t["etat"], t["detail"]) if x))
         self.tuiles["changement"][0].set(t["dernier_changement"])
         self.tuiles["changement"][1].set("")
-        noms = [nom for nom, _ in t["options"]]
-        if noms != self.noms_options:  # les libellés ne sont recréés que si la liste change, pas à chaque rafraîchissement
-            for enfant in self.options.winfo_children():
-                enfant.destroy()
-            self.noms_options, self.valeurs_options = noms, []
-            moitie = (len(noms) + 1) // 2
-            for i, nom in enumerate(noms):
-                ligne, colonne = i % moitie, 0 if i < moitie else 2
-                ttk.Label(self.options, text=nom, style="Sous.TLabel").grid(row=ligne, column=colonne, sticky="w", padx=(0 if colonne == 0 else 28, 12))
-                etiquette = ttk.Label(self.options)
-                etiquette.grid(row=ligne, column=colonne + 1, sticky="w")
-                self.valeurs_options.append(etiquette)
-        for etiquette, (_, valeur) in zip(self.valeurs_options, t["options"]):
-            if etiquette.cget("text") != valeur:
-                etiquette.configure(text=valeur)
 
     def _maj_accueil(self):
         sync = self.app.data.get("output", {}).get("mode") == "sync"
-        self.resume.set(resume(self.app))
         self._remplir_tableau()
         if not self.sortie_utilisee:
-            self._ecrire_sortie(historique_texte() or "Les changements d'horaire apparaîtront ici.")
+            self._ecrire_sortie(historique_texte() or "Aucun changement.")
         self.btn_lancer.configure(text="Mettre à jour maintenant" if sync else "Créer le fichier")
         if sync:
             self.bloc_auto.grid()
@@ -1918,7 +1842,6 @@ class Fenetre:
 
     def _erreur_auto(self, erreur):
         self.auto_actif.set(False)
-        self.auto_texte = ""
         self.auto_statut.set(str(erreur))
         return True
 
@@ -1928,10 +1851,7 @@ class Fenetre:
             for m, nom in auto.FREQUENCES:
                 if m == minutes:
                     self.freq.set(nom)
-        ancien, self.auto_texte = self.auto_texte, auto.decrire(minutes) if minutes else ""
         self.auto_statut.set("Désactivée" if minutes is None else "Activée")  # la fréquence est déjà dans la liste à côté
-        if self.auto_texte != ancien:
-            self._remplir_tableau()
 
     def _auto_basculer(self):
         if self.auto_actif.get():

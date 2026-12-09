@@ -205,7 +205,7 @@ def test_logique_fenetre_ajout_modification_suppression(tmp_path, monkeypatch):
     with pytest.raises(HpError):
         gui.sauver_manuel(app, {**SAISIE, "end": "01:00"})
     assert len(app.data["manual"]) == 2
-    assert "2 séances ajoutées" in gui.resume(app)
+    assert len(config.load(app.chemin).manual) == 2
     gui.lancer(app, False)
     assert "Programmation 3" in (tmp_path / "h.ics").read_text()
     gui.supprimer_manuel(app, 0)

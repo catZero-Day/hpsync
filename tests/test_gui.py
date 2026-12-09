@@ -252,7 +252,7 @@ def test_fenetre_lien_invalide_affiche_l_erreur(ouvrir, app):
 def test_fenetre_deja_configuree_s_ouvre_sur_l_accueil_et_modifie_les_cours(ouvrir, app, tmp_path):
     installer(app, tmp_path)
     fen = ouvrir(gui.Appli(app.chemin))
-    assert fen.page == "accueil" and "Fichier" in fen.resume.get()
+    assert fen.page == "accueil"
     fen._aller("cours")  # charge les cours avec le lien déjà enregistré
     assert fen.cases["XX-LG201-AL1"].get() is False and fen.cases["XX-PR101-P101"].get() is True
     fen.cases["XX-SM301-S301"].set(False)
@@ -291,7 +291,7 @@ def test_fenetre_active_la_mise_a_jour_automatique(ouvrir, app, tmp_path, monkey
     fen.freq.set("Toutes les 2 heures")
     fen.auto_actif.set(True)
     fen._auto_basculer()
-    assert appels == [120] and fen.auto_statut.get() == "Activée" and fen.auto_texte == "toutes les 2 heures"
+    assert appels == [120] and fen.auto_statut.get() == "Activée"
     fen.auto_actif.set(False)
     fen._auto_basculer()
     assert fen.auto_statut.get() == "Désactivée"
@@ -382,40 +382,19 @@ def test_la_liste_du_flux_porte_le_nombre_de_seances(app):
 
 def test_tableau_de_bord_sans_historique(app, tmp_path):
     installer(app, tmp_path)
-    t = gui.tableau_de_bord(app)
+    t = gui.tableau_de_bord()
     assert t["derniere"] == "jamais" and t["dernier_changement"] == "aucun"
-    options = dict(t["options"])
-    assert options["Bulle"] == "activée" and options["Mail"] == "désactivée"
-    assert options["Cours suivis"] == str(len(app.data["filter"]["include"]))
-    assert "Mise à jour auto" not in options  # mode fichier : pas de tâche de fond
+    assert t["etat"] == "" and t["detail"] == "" and "options" not in t  # rien à dire tant qu'il n'y a pas eu de passage
 
 
 def test_tableau_de_bord_apres_des_passages(app, tmp_path):
     installer(app, tmp_path)
     activite.enregistrer("export", {"etat": "ok", "crees": 1, "modifies": 2, "supprimes": 0})
     activite.enregistrer("export", {"etat": "erreur", "message": "lien refusé"})
-    t = gui.tableau_de_bord(app)
+    t = gui.tableau_de_bord()
     assert "passages" not in t and "changements" not in t
     assert t["etat"] == "Échec" and t["detail"] == "lien refusé" and t["derniere"] == "à l'instant"
     assert t["dernier_changement"] == "à l'instant"
-
-
-def test_options_du_tableau_en_mode_agenda(app, tmp_path):
-    app.data = {
-        "feed": {"url": LIEN},
-        "output": {"mode": "sync", "cible": "apple"},
-        "caldav": {"calendar": "Horaire"},
-        "filter": {"include": ["a", "b"]},
-        "notify": {"bulle": True, "son": False, "mail": True, "smtp_utilisateur": "moi@gmail.com", "mail_a": "moi@henallux.be"},
-        "manual": [{}],
-    }
-    options = dict(gui.tableau_de_bord(app, "toutes les 5 minutes")["options"])
-    assert options["Mise à jour auto"] == "toutes les 5 minutes"
-    assert options["Son"] == "désactivé"
-    assert options["Mail"] == "activée, vers moi@henallux.be"
-    assert options["Destination"] == 'Calendrier Apple, agenda "Horaire"'
-    assert options["Séances ajoutées"] == "1"
-    assert dict(gui.tableau_de_bord(app)["options"])["Mise à jour auto"] == "désactivée"
 
 
 def test_la_fenetre_a_un_onglet_statistiques(ouvrir, app, tmp_path):
@@ -437,7 +416,7 @@ def test_page_statistiques_charge_puis_remplit(ouvrir, app, tmp_path):
     assert fen.stat_resume.get().startswith("6 séances au total, 12 h, 4 cours")
     assert fen.stat_tuiles["examen"][0].get() == "2 à venir" and fen.stat_tuiles["examen"][1].get() == "dès le 17/12"
     assert fen.stat_tuiles["avenir"][0].get().endswith("séances")
-    assert fen.donnees_graphes["avancement"] and fen.libres_texte.get().startswith("Jours de semaine sans cours")
+    assert fen.donnees_graphes["avancement"] and fen.libres_texte.get().startswith("Jours sans cours")
 
 
 def test_actualiser_les_statistiques_recharge_l_horaire(ouvrir, app, tmp_path, monkeypatch):
@@ -754,10 +733,10 @@ def test_dialogue_d_une_regle_et_texte_d_apercu(ouvrir, app, tmp_path):
     fen._aller("groupes")
     fen._dialogue_regle()  # s'ouvre sans erreur
     assert "Tapez un mot" in fen._texte_apercu({"mot": ""})
-    assert "ne changerait rien" in fen._texte_apercu({"mot": "motquinexistepas"})
+    assert "Aucune séance ne contient" in fen._texte_apercu({"mot": "motquinexistepas"})
     assert "1 séance sur 2 serait ignorée" in fen._texte_apercu({"mot": "Capsule vidéo", "cours": "XX-PR101-P101"})
     assert "séances sur 8 seraient ignorées" in fen._texte_apercu({"mot": "TD1"})
-    assert "toutes les séances" in fen._texte_apercu({"mot": "Allemand", "cours": "XX-LG201-AL1"})
+    assert "Toutes les séances" in fen._texte_apercu({"mot": "Allemand", "cours": "XX-LG201-AL1"})
     assert "60" in fen._texte_apercu({"mot": "x" * 61})
 
 
@@ -771,7 +750,7 @@ def test_enregistrer_et_supprimer_une_regle_depuis_la_page(ouvrir, app, tmp_path
     fenetre.destroy.assert_not_called()
     fen._enregistrer_regle({"mot": "Capsule vidéo", "cours": "XX-PR101-P101", "sauf_si": ""}, fenetre)
     fenetre.destroy.assert_called_once()
-    assert len(config.load(app.chemin).ignorer) == 1 and "Règle enregistrée" in fen.message.get()
+    assert len(config.load(app.chemin).ignorer) == 1 and fen.message.get() == "Enregistré."
     fen.table_groupes = MagicMock()
     fen.table_groupes.selection.return_value = ()
     fen._supprimer_regle()
@@ -787,7 +766,7 @@ def test_enregistrer_et_supprimer_une_regle_depuis_la_page(ouvrir, app, tmp_path
 
 def _barre_distincte(fen):
     """Chaque élément de la barre latérale devient un faux widget à part, pour voir où il est placé."""
-    fen.nav_cadres = {nom: (MagicMock(), MagicMock()) for nom in fen.nav}
+    fen.nav_cadres = {nom: MagicMock() for nom in fen.nav}
     fen.nav = {nom: MagicMock() for nom in fen.nav}
     fen.nav_titres = {titre: MagicMock() for titre in fen.nav_titres}
     return fen
@@ -798,7 +777,7 @@ def _texte_pose(widget):
 
 
 def _lignes_barre(fen):
-    lignes = {nom: c[0].grid.call_args.kwargs["row"] for nom, c in fen.nav_cadres.items() if c[0].grid.called}
+    lignes = {nom: c.grid.call_args.kwargs["row"] for nom, c in fen.nav_cadres.items() if c.grid.called}
     lignes.update({titre: w.grid.call_args.kwargs["row"] for titre, w in fen.nav_titres.items() if w.grid.called})
     return sorted(lignes, key=lignes.get)
 
@@ -807,14 +786,14 @@ def test_la_barre_laterale_range_les_pages_par_section(ouvrir, app, tmp_path):
     installer(app, tmp_path)
     fen = _barre_distincte(ouvrir(gui.Appli(app.chemin)))
     fen._maj_nav()
-    assert _lignes_barre(fen) == ["accueil", "MON HORAIRE", "cours", "groupes", "manuel", "stats", "RÉGLAGES", "alertes", "agenda", "lien", "maj"]
+    assert _lignes_barre(fen) == ["accueil", "Horaire", "cours", "groupes", "manuel", "stats", "Réglages", "alertes", "agenda", "lien", "maj"]
     assert _texte_pose(fen.nav["accueil"]) == "Accueil" and _texte_pose(fen.nav["stats"]) == "Statistiques"
 
 
 def test_la_barre_laterale_de_l_installation_est_numerotee(ouvrir, app):
     fen = _barre_distincte(ouvrir(app))
     fen._maj_nav()
-    assert _lignes_barre(fen) == ["INSTALLATION", "lien", "cours", "agenda"]
+    assert _lignes_barre(fen) == ["Installation", "lien", "cours", "agenda"]
     assert _texte_pose(fen.nav["lien"]).startswith("1")
 
 
@@ -829,21 +808,20 @@ def test_survol_de_la_barre_ne_touche_pas_la_page_ouverte(ouvrir, app, tmp_path,
     assert peints == [("cours", "survol"), ("cours", "repos")]
 
 
-def test_la_page_ouverte_est_peinte_avec_un_liseré(ouvrir, app, tmp_path):
+def test_la_page_ouverte_est_une_pastille_grise(ouvrir, app, tmp_path):
     installer(app, tmp_path)
     fen = _barre_distincte(ouvrir(gui.Appli(app.chemin)))
     fen._peindre_nav("cours", "actif")
-    cadre, barre = fen.nav_cadres["cours"]
-    assert barre.configure.call_args.kwargs["bg"] == gui.LAT_BARRE and cadre.configure.call_args.kwargs["bg"] == gui.LAT_ACTIF
+    assert fen.nav_cadres["cours"].configure.call_args.kwargs["bg"] == gui.LAT_ACTIF and fen.nav["cours"].configure.call_args.kwargs["bg"] == gui.LAT_ACTIF
     fen._peindre_nav("cours", "repos")
-    assert barre.configure.call_args.kwargs["bg"] == gui.LATERAL
+    assert fen.nav_cadres["cours"].configure.call_args.kwargs["bg"] == gui.LATERAL
 
 
-def test_une_tuile_a_son_liseré_de_couleur(ouvrir, app):
+def test_une_tuile_donne_une_valeur_et_un_detail(ouvrir, app):
     fen = ouvrir(app)
-    valeur, detail = fen._tuile(MagicMock(), 0, "Titre", "#123456")
-    assert valeur.get() == "" and detail.get() == ""
-    gui.tk.Frame.assert_any_call(gui.tk.Frame.return_value, bg="#123456", width=4)
+    valeur, detail = fen._tuile(MagicMock(), 0, "Titre")
+    valeur.set("8 séances")
+    assert valeur.get() == "8 séances" and detail.get() == ""
 
 
 def test_un_tableau_vide_affiche_une_explication(ouvrir, app):
