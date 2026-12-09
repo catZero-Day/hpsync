@@ -1,7 +1,7 @@
 import hashlib
 import json
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 import icalendar as ical
 
@@ -29,7 +29,7 @@ def prepare(events, cfg):
 
         comp = ical.Event()
         comp.add("uid", ev.uid)
-        comp.add("dtstamp", datetime.now(timezone.utc))
+        comp.add("dtstamp", datetime.now(UTC))
         comp.add("dtstart", ev.start)
         if ev.end is not None:
             comp.add("dtend", ev.end)

@@ -121,7 +121,9 @@ def run(args):
         raise HpError("mode inconnu")
     data["output"] = {"mode": mode}
     if mode == "export":
-        data["output"]["file"] = demander("Fichier à écrire", "horaire.ics")
+        # un chemin complet : la tâche automatique ne démarre pas dans le dossier où l'on est maintenant
+        fichier = demander("Fichier à écrire", str(Path.home() / "horaire.ics"))
+        data["output"]["file"] = str(Path(fichier).expanduser().resolve())
     else:
         configurer_caldav(data)
     couleur = demander("Couleur (vide = aucune)")

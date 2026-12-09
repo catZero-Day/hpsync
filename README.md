@@ -2,6 +2,8 @@
 
 Récupère l'horaire HyperPlanning (flux iCal), le nettoie et le met dans un agenda
 ou dans un fichier `.ics`. Tout tourne sur votre ordinateur, sans serveur.
+Conçu pour l'HyperPlanning de la HENALLUX ; un autre établissement peut fonctionner si
+son flux iCal a le même format.
 
 ## Installation
 
@@ -98,6 +100,28 @@ adresse Gmail ou henallux.be. Réglages dans la page "Alertes".
   n'est ni écrit dans le fichier exporté ni dans l'agenda.
 - Seuls les événements créés par hpsync sont supprimés de l'agenda.
 - Aucune télémétrie. Les seuls appels réseau vont à HyperPlanning et au serveur CalDAV.
+
+## Désinstaller
+
+Linux et macOS :
+
+```
+curl -fsSL https://raw.githubusercontent.com/catZero-Day/hpsync/main/uninstall.sh | sh
+```
+
+Windows (PowerShell) :
+
+```
+irm https://raw.githubusercontent.com/catZero-Day/hpsync/main/uninstall.ps1 | iex
+```
+
+La configuration et l'historique sont conservés, le script indique comment les effacer.
+
+## Problèmes
+
+`hpsync --version` donne la version. Une erreur inattendue est notée dans `erreur.log`
+(dossier de données de hpsync). Pour signaler un bug : onglet Issues du dépôt, sans jamais
+coller votre lien HyperPlanning.
 
 ## Tests
 

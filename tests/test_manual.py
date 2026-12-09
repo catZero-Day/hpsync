@@ -1,5 +1,5 @@
 from argparse import Namespace
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -61,7 +61,7 @@ def test_l_id_est_stable_et_garde():
 
 def test_une_saisie_une_seance_sans_repetition():
     m = manual.valider(SAISIE)
-    (ev,) = manual.seances([m], timezone.utc)
+    (ev,) = manual.seances([m], UTC)
     assert ev.start.date() == date(2026, 12, 14)
     assert ev.uid == f"Manuel-{m['id']}-hpsync" and ev.manuel and ev.kind == "cours" and not ev.allday
 
@@ -72,14 +72,14 @@ def test_des_horaires_differents_chaque_semaine():
         manual.valider({**SAISIE, "date": "22/12/2026", "start": "13:00", "end": "16:00"}),
         manual.valider({**SAISIE, "date": "07/01/2027", "start": "10:30", "end": "12:30"}),
     ]
-    events = manual.seances(entrees, timezone.utc)
+    events = manual.seances(entrees, UTC)
     assert [(e.start.date(), e.start.hour, e.end.hour) for e in events] == [(date(2026, 12, 14), 8, 10), (date(2026, 12, 22), 13, 16), (date(2027, 1, 7), 10, 12)]
     assert len({e.uid for e in events}) == 3
 
 
 def test_une_seance_un_jour_ferie_est_gardee():
     # c'est l'étudiant qui choisit la date : rien n'est sauté en douce
-    (ev,) = manual.seances([manual.valider({**SAISIE, "date": "25/12/2026"})], timezone.utc)
+    (ev,) = manual.seances([manual.valider({**SAISIE, "date": "25/12/2026"})], UTC)
     assert ev.start.date() == date(2026, 12, 25)
 
 
@@ -87,8 +87,8 @@ def test_heure_locale_convertie_en_utc_avec_le_changement_d_heure():
     bruxelles = ZoneInfo("Europe/Brussels")
     (hiver,) = manual.seances([manual.valider({**SAISIE, "date": "14/12/2026"})], bruxelles)
     (ete,) = manual.seances([manual.valider({**SAISIE, "date": "15/06/2026"})], bruxelles)
-    assert hiver.start == datetime(2026, 12, 14, 7, 15, tzinfo=timezone.utc)
-    assert ete.start == datetime(2026, 6, 15, 6, 15, tzinfo=timezone.utc)
+    assert hiver.start == datetime(2026, 12, 14, 7, 15, tzinfo=UTC)
+    assert ete.start == datetime(2026, 6, 15, 6, 15, tzinfo=UTC)
 
 
 def cfg_avec_manuel(**extra):

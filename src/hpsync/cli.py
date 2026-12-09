@@ -67,6 +67,10 @@ def suivi(mode):
                 except HpError as e:
                     _noter(args, mode, {"etat": "erreur", "message": str(e)}, debut)
                     raise
+                except Exception as e:
+                    # une tâche de fond n'a pas de console : sans cette ligne, l'échec resterait invisible
+                    _noter(args, mode, {"etat": "erreur", "message": f"erreur inattendue ({type(e).__name__})"}, debut)
+                    raise
                 if isinstance(resultat, dict):
                     _noter(args, mode, resultat, debut)
                     return 0
@@ -201,16 +205,54 @@ def cmd_gui(args):
     return gui.run(args)
 
 
+TRADUCTIONS = (
+    ("the following arguments are required: ", "argument manquant : "),
+    ("unrecognized arguments: ", "argument inconnu : "),
+    ("invalid choice: ", "choix invalide : "),
+    ("(choose from ", "(possibles : "),
+    ("expected one argument", "une valeur est attendue"),
+    ("ambiguous option: ", "option ambiguë : "),
+)
+
+
+def en_francais(message):
+    for anglais, francais in TRADUCTIONS:
+        message = message.replace(anglais, francais)
+    return message
+
+
+class Parseur(argparse.ArgumentParser):
+    """argparse avec ses messages et ses titres en français."""
+
+    def __init__(self, *args, **kwargs):
+        aide = kwargs.pop("add_help", True)
+        super().__init__(*args, add_help=False, **kwargs)
+        self._positionals.title = "arguments"
+        self._optionals.title = "options"
+        if aide:
+            self.add_argument("-h", "--help", action="help", help="affiche cette aide et quitte")
+
+    def format_usage(self):
+        return super().format_usage().replace("usage:", "utilisation :", 1)
+
+    def format_help(self):
+        return super().format_help().replace("usage:", "utilisation :", 1)
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(2, f"erreur : {en_francais(message)}\n")
+
+
 def parser():
-    base = argparse.ArgumentParser(add_help=False)
+    base = Parseur(add_help=False)
     base.add_argument("--config", metavar="FICHIER", help="fichier de config (sinon l'emplacement par défaut)")
     base.add_argument("-v", "--verbose", action="store_true", help="affiche le détail")
-    ecrit = argparse.ArgumentParser(add_help=False, parents=[base])
+    ecrit = Parseur(add_help=False, parents=[base])
     ecrit.add_argument("--dry-run", action="store_true", help="affiche ce qui changerait, n'écrit rien")
 
-    p = argparse.ArgumentParser(prog="hpsync", description="Nettoie et synchronise un horaire HyperPlanning.")
-    p.add_argument("--version", action="version", version=f"hpsync {__version__}")
-    sub = p.add_subparsers(dest="cmd", required=True, metavar="commande")
+    p = Parseur(prog="hpsync", description="Nettoie et synchronise un horaire HyperPlanning.", epilog="Pour commencer : hpsync gui")
+    p.add_argument("--version", action="version", version=f"hpsync {__version__}", help="affiche la version et quitte")
+    sub = p.add_subparsers(dest="cmd", metavar="commande", title="commandes")
 
     sub.add_parser("init", parents=[base], help="crée la config").set_defaults(func=cmd_init)
     sub.add_parser("gui", parents=[base], help="ouvre la fenêtre graphique").set_defaults(func=cmd_gui)
@@ -239,7 +281,11 @@ def console_tolerante():
 
 def main(argv=None):
     console_tolerante()
-    args = parser().parse_args(argv)
+    analyseur = parser()
+    args = analyseur.parse_args(argv)
+    if args.cmd is None:
+        analyseur.print_help()
+        return 0
     log.set_verbose(args.verbose)
     try:
         return args.func(args) or 0
@@ -250,7 +296,8 @@ def main(argv=None):
         print("interrompu", file=sys.stderr)
         return 130
     except Exception as e:
-        print(f"erreur inattendue : {type(e).__name__}", file=sys.stderr)
+        fichier = log.crash(e)
+        print(f"erreur inattendue : {type(e).__name__}" + (f" (détails dans {fichier})" if fichier else ""), file=sys.stderr)
         if args.verbose:
             traceback.print_exc()
         return 1

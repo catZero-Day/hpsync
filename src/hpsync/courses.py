@@ -1,4 +1,4 @@
-from datetime import date, timezone
+from datetime import date, UTC
 
 from . import clean
 from .parse import plain
@@ -121,7 +121,7 @@ def same_name(rows):
 
 
 def _instant(dt):
-    return dt.astimezone(timezone.utc)
+    return dt.astimezone(UTC)
 
 
 def conflicts(events, cfg):

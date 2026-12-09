@@ -7,7 +7,7 @@ url = "https://exemple.invalid/Telechargements/ical/Edt.ics?version=0&icalsecuri
 
 [output]
 mode = "export"            # "export" (fichier .ics) ou "sync" (agenda CalDAV)
-file = "horaire.ics"       # mode export : fichier écrit
+file = "/chemin/complet/horaire.ics"   # mode export : fichier écrit (un chemin complet, pas relatif)
 name = "Horaire"           # nom de l'agenda dans le .ics
 # color = "#2E86C1"        # optionnel, aucune couleur par défaut
 # timezone = "Europe/Brussels"   # fuseau pour l'affichage des logs, vide = celui du système

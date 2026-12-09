@@ -3,7 +3,8 @@
 # Relancer le script met hpsync à jour.
 set -eu
 
-SOURCE="${HPSYNC_SOURCE:-https://github.com/catZero-Day/hpsync/archive/refs/heads/main.zip}"
+# HPSYNC_REF : une version précise (par exemple v1.0.0) au lieu de la dernière (main).
+SOURCE="${HPSYNC_SOURCE:-https://github.com/catZero-Day/hpsync/archive/${HPSYNC_REF:-main}.zip}"
 DOSSIER="$HOME/.local/share/hpsync-app"
 BIN="$HOME/.local/bin"
 
@@ -13,7 +14,7 @@ erreur() {
 }
 
 PY=""
-for candidat in python3.13 python3.12 python3.11 python3 python; do
+for candidat in python3.13 python3.12 python3.11 python3.14 python3 python; do
     if command -v "$candidat" >/dev/null 2>&1 &&
         "$candidat" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
         PY="$candidat"

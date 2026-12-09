@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import keyring.errors
 
-from . import activite, auto, cli, clean, config, courses, init, manual, notify, stats
+from . import activite, auto, cli, clean, config, courses, init, log, manual, notify, stats
 from .errors import HpError
 
 try:
@@ -523,6 +523,7 @@ class Fenetre:
         self.actions = []
         self.noms_options, self.valeurs_options = [], []
         self.racine = tk.Tk()
+        self.racine.report_callback_exception = self._erreur_inattendue
         self.compact = self.racine.winfo_screenheight() < 900
         self.racine.title("hpsync")
         self.racine.minsize(min(LARGEUR_MIN, self.racine.winfo_screenwidth()), min(HAUTEUR_MIN, self.racine.winfo_screenheight()))
@@ -581,6 +582,12 @@ class Fenetre:
         self._aller("accueil" if app.configuree else "lien")
         if app.illisible:
             messagebox.showwarning("hpsync", "La config existante est illisible, elle sera remplacée à l'enregistrement.")
+
+    def _erreur_inattendue(self, type_erreur, erreur, _trace):
+        """Sans console (hpsync-gui), une erreur dans la fenêtre passerait inaperçue : on la montre et on la note."""
+        fichier = log.crash(erreur)
+        with contextlib.suppress(tk.TclError):
+            messagebox.showerror("hpsync", f"Erreur inattendue ({type_erreur.__name__})." + (f"\nDétails dans {fichier}" if fichier else ""))
 
     # apparence
 
@@ -848,7 +855,7 @@ class Fenetre:
             self.vues[nom] = cadre
             ttk.Radiobutton(barre, text=titre, value=nom, variable=self.onglet_stats, style="Toolbutton", command=self._montrer_onglet).pack(side="left", padx=(0, 2))
         self._montrer_onglet()
-        self.btn_stats = ttk.Button(p, text="Actualiser", command=lambda: self._charger_stats(True))
+        self.btn_stats = ttk.Button(p, text="Actualiser", command=self._charger_stats)
         self.btn_stats.grid(row=1, column=0, sticky="e")  # dans la ligne du résumé : toujours visible
         self.actions.append(self.btn_stats)
         return p
@@ -899,11 +906,11 @@ class Fenetre:
 
     def _maj_stats(self):
         if self.app.events is None:
-            self._charger_stats(False)
+            self._charger_stats()
         else:
             self._remplir_stats()
 
-    def _charger_stats(self, forcer):
+    def _charger_stats(self):
         if self.occupe:
             return
         self.stat_resume.set("Chargement de l'horaire...")

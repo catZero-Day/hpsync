@@ -47,7 +47,13 @@ def _composant(data):
 
 def remote_events(cal):
     distants = {}
-    for obj in cal.events():
+    try:
+        objets = cal.events()
+    except caldav.error.AuthorizationError:
+        raise HpError("authentification CalDAV refusée") from None
+    except Exception as e:
+        raise HpError(f"lecture de l'agenda impossible ({type(e).__name__}), réessayez plus tard") from None
+    for obj in objets:
         comp = _composant(obj.data)
         if comp is not None and comp.get("UID"):
             distants[str(comp["UID"])] = obj
@@ -117,14 +123,18 @@ def sync(cal, items, state, tz, dry_run=False, force=False, distants=None):
             changes.append(message.suppression(avant))
 
     if not dry_run:
-        for it in crees:
-            cal.save_event(render_one(it))
-        for it in modifies:
-            obj = distants[it.uid]
-            obj.data = render_one(it)
-            obj.save()
-        for uid in supprimes:
-            distants[uid].delete()
+        try:
+            for it in crees:
+                cal.save_event(render_one(it))
+            for it in modifies:
+                obj = distants[it.uid]
+                obj.data = render_one(it)
+                obj.save()
+            for uid in supprimes:
+                distants[uid].delete()
+        except Exception as e:
+            # rien n'est noté comme fait : au prochain passage, hpsync compare avec l'agenda et reprend où il s'est arrêté
+            raise HpError(f"écriture dans l'agenda interrompue ({type(e).__name__}), relancez la mise à jour") from None
 
     prefixe = "simulation : " if dry_run else ""
     log.info(

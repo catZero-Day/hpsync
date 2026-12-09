@@ -1,6 +1,6 @@
 import hashlib
 import re
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, UTC
 
 from .errors import HpError
 from .parse import Event
@@ -68,8 +68,8 @@ def seances(entrees, tz):
         events.append(
             Event(
                 uid=f"Manuel-{m['id']}{SUFFIXE_UID}",
-                start=debut.astimezone(timezone.utc),
-                end=fin.astimezone(timezone.utc),
+                start=debut.astimezone(UTC),
+                end=fin.astimezone(UTC),
                 summary=m["name"],
                 location=m["location"],
                 fields={"matiere": m["name"], "enseignant": m["teacher"], "manuel": "1"},

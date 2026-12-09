@@ -98,3 +98,32 @@ def test_chute_brutale_bloquee_sauf_force(avant, cfg, agenda):
     assert len(agenda.objets) == n
     res = caldav_sync.sync(agenda, items, etat, cfg.tz, force=True)
     assert res["deleted"] == n - len(items)
+
+
+def test_coupure_reseau_en_ecriture_donne_une_erreur_claire_puis_reprend(avant, cfg, agenda, monkeypatch):
+    envoi = agenda.save_event
+    appels = []
+
+    def coupe(data):
+        appels.append(1)
+        if len(appels) == 3:
+            raise ConnectionError("réseau coupé")
+        envoi(data)
+
+    monkeypatch.setattr(agenda, "save_event", coupe)
+    etat = {}
+    with pytest.raises(HpError, match="interrompue"):
+        passer(agenda, avant, cfg, etat)
+    assert etat == {} and 0 < len(agenda.objets) < len(preparer(avant, cfg))
+    monkeypatch.setattr(agenda, "save_event", envoi)  # le réseau revient : le passage suivant complète sans doublon
+    passer(agenda, avant, cfg, etat)
+    assert len(agenda.objets) == len(preparer(avant, cfg))
+
+
+def test_lecture_impossible_de_l_agenda_donne_une_erreur_claire(avant, cfg, agenda, monkeypatch):
+    def casse():
+        raise TimeoutError()
+
+    monkeypatch.setattr(agenda, "events", casse)
+    with pytest.raises(HpError, match="lecture de l'agenda impossible"):
+        passer(agenda, avant, cfg, {})

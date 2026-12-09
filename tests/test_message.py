@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from zoneinfo import ZoneInfo
 
 import icalendar as ical
@@ -8,7 +8,7 @@ from hpsync import message
 BXL = ZoneInfo("Europe/Brussels")
 
 
-def comp(titre="Programmation", debut=datetime(2026, 12, 14, 7, 15, tzinfo=timezone.utc), fin=datetime(2026, 12, 14, 9, 15, tzinfo=timezone.utc), salle="D.2.05", prof="Valentin"):
+def comp(titre="Programmation", debut=datetime(2026, 12, 14, 7, 15, tzinfo=UTC), fin=datetime(2026, 12, 14, 9, 15, tzinfo=UTC), salle="D.2.05", prof="Valentin"):
     c = ical.Event()
     c.add("summary", titre)
     c.add("dtstart", debut)
@@ -45,7 +45,7 @@ def test_ajout_sans_salle_ni_enseignant():
 
 def test_modification_ne_montre_que_ce_qui_change():
     avant = message.fiche(comp(), BXL)
-    apres = message.fiche(comp(debut=datetime(2026, 12, 14, 8, 15, tzinfo=timezone.utc), fin=datetime(2026, 12, 14, 10, 15, tzinfo=timezone.utc), salle="A.2.01"), BXL)
+    apres = message.fiche(comp(debut=datetime(2026, 12, 14, 8, 15, tzinfo=UTC), fin=datetime(2026, 12, 14, 10, 15, tzinfo=UTC), salle="A.2.01"), BXL)
     assert message.modification(avant, apres) == (
         "Modifié : Programmation, lundi 14/12\n  Heure : 08:15 à 10:15 -> 09:15 à 11:15\n  Salle : D.2.05 -> A.2.01"
     )

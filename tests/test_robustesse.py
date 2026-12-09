@@ -188,3 +188,55 @@ def test_vrai_changement_de_l_ecole_alerte_toujours(monde, alertes_isolees, monk
     monde.passage(notifier=True)
     assert len(alertes_isolees["bulles"]) == 1
     assert any(x.startswith("Ajouté") for x in notify.lire_historique()[0]["lignes"])
+
+
+def test_erreur_inattendue_est_notee_sans_son_message(tmp_path, monkeypatch):
+    from hpsync import log
+
+    monkeypatch.setattr(log, "fichier_erreurs", lambda: tmp_path / "erreur.log")
+    lien = "https://secret/?icalsecurise=" + "JETON"  # construit à l'exécution : une ligne de code est écrite telle quelle
+    try:
+        raise ValueError(lien)
+    except ValueError as e:
+        chemin = log.crash(e)
+    texte = chemin.read_text(encoding="utf-8")
+    assert "ValueError" in texte and "JETON" not in texte and "secret" not in texte
+
+
+def test_cli_en_francais_et_sans_commande(capsys):
+    from hpsync import cli
+
+    assert cli.main([]) == 0
+    sortie = capsys.readouterr().out
+    assert "utilisation :" in sortie and "commandes" in sortie and "hpsync gui" in sortie and "positional" not in sortie
+    with pytest.raises(SystemExit) as e:
+        cli.main(["inconnue"])
+    assert e.value.code == 2
+    erreur = capsys.readouterr().err
+    assert "erreur : " in erreur and "choix invalide" in erreur and "invalid choice" not in erreur
+
+
+def test_une_erreur_inattendue_d_une_tache_de_fond_est_journalisee(tmp_path, monkeypatch):
+    from hpsync import activite, cli, log
+
+    monkeypatch.setattr(log, "fichier_erreurs", lambda: tmp_path / "erreur.log")
+    monkeypatch.setattr(cli.config, "load", lambda chemin=None: (_ for _ in ()).throw(KeyError("x")))
+    assert cli.main(["export", "--config", str(tmp_path / "c.toml")]) == 1
+    assert activite.lire()["dernier"]["message"] == "erreur inattendue (KeyError)"
+    assert (tmp_path / "erreur.log").exists()
+
+
+def test_ecriture_atomique_ne_laisse_pas_de_fichier_temporaire_en_cas_d_echec(tmp_path, monkeypatch):
+    def echec(*a):
+        raise OSError("disque plein")
+
+    monkeypatch.setattr(state.os, "replace", echec)
+    with pytest.raises(OSError):
+        state.write_atomic(tmp_path / "x.json", b"{}")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_fichier_d_etat_abime_est_ignore_avec_un_avertissement(tmp_path, capsys):
+    (tmp_path / "s.json").write_text("{pas du json")
+    assert state.load(tmp_path / "s.json") == {}
+    assert "illisible" in capsys.readouterr().err

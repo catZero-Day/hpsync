@@ -446,7 +446,7 @@ def test_actualiser_les_statistiques_recharge_l_horaire(ouvrir, app, tmp_path, m
     fen.graph_avancement.winfo_width.return_value = 400
     appels = []
     monkeypatch.setattr(gui, "charger_evenements", lambda a: appels.append(1) or setattr(a, "events", []))
-    fen._charger_stats(True)
+    fen._charger_stats()
     assert appels == [1] and fen.stat_resume.get().startswith("0 séance au total")
 
 

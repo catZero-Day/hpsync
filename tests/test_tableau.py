@@ -1,6 +1,6 @@
 """Journal d'activité, statistiques, tableau de bord et liste de cours triée."""
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, UTC
 from types import SimpleNamespace
 
 from hpsync import activite, config, courses, gui, stats
@@ -114,7 +114,7 @@ def test_nouvel_evenement_signale_dans_le_journal(capsys):
 
 
 def test_depuis():
-    maintenant = datetime(2026, 12, 9, 14, 0, tzinfo=timezone.utc)
+    maintenant = datetime(2026, 12, 9, 14, 0, tzinfo=UTC)
     avant = lambda **kw: (maintenant - timedelta(**kw)).isoformat()
     assert gui.depuis(avant(seconds=20), maintenant) == "à l'instant"
     assert gui.depuis(avant(minutes=1), maintenant) == "il y a 1 minute"
@@ -144,11 +144,11 @@ def test_salle_courte():
 
 
 def _seance(evenements, uid_debut, heures_debut, minutes, type_="Cours"):
-    from datetime import datetime as dt, timezone as tz
+    from datetime import datetime as dt
 
     from hpsync.parse import Event
 
-    debut = dt(2026, 12, 14, heures_debut, 0, tzinfo=tz.utc)
+    debut = dt(2026, 12, 14, heures_debut, 0, tzinfo=UTC)
     return Event(uid_debut, debut, debut + timedelta(minutes=minutes), "S", "", {"matiere": "XX-AA101-A101 - Algo", "type": type_})
 
 
@@ -232,18 +232,18 @@ def test_le_memo_theorie_ou_coaching_n_est_pas_un_labo(cfg):
 
 
 def _fixe(jour, heure, minutes, nom="Algo", type_="Cours", memo=""):
-    from datetime import datetime as dt, timezone as tz
+    from datetime import datetime as dt
 
     from hpsync.parse import Event
 
-    debut = dt(2026, 12, jour, heure, 0, tzinfo=tz.utc)
+    debut = dt(2026, 12, jour, heure, 0, tzinfo=UTC)
     return Event(f"{nom}-{jour}-{heure}", debut, debut + timedelta(minutes=minutes), "S", "", {"matiere": f"XX-{nom[:2].upper()}101-A101 - {nom}", "type": type_, "memo": memo})
 
 
 def _calcul(seances, cfg, jour=10, heure=9):
-    from datetime import datetime as dt, timezone as tz
+    from datetime import datetime as dt
 
-    maintenant = dt(2026, 12, jour, heure, 0, tzinfo=tz.utc).astimezone(cfg.tz)
+    maintenant = dt(2026, 12, jour, heure, 0, tzinfo=UTC).astimezone(cfg.tz)
     return stats.calculer(seances, cfg, date(2026, 12, jour), maintenant)
 
 

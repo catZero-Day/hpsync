@@ -2,7 +2,9 @@
 # Relancer le script met hpsync a jour.
 # Les messages sont sans accent : PowerShell 5.1 lit mal l'UTF-8 sans BOM.
 
-$Source = if ($env:HPSYNC_SOURCE) { $env:HPSYNC_SOURCE } else { "https://github.com/catZero-Day/hpsync/archive/refs/heads/main.zip" }
+# HPSYNC_REF : une version precise (par exemple v1.0.0) au lieu de la derniere (main).
+$Ref = if ($env:HPSYNC_REF) { $env:HPSYNC_REF } else { "main" }
+$Source = if ($env:HPSYNC_SOURCE) { $env:HPSYNC_SOURCE } else { "https://github.com/catZero-Day/hpsync/archive/$Ref.zip" }
 $Dossier = Join-Path $env:LOCALAPPDATA "hpsync-app"
 $Venv = Join-Path $Dossier "venv"
 $Bin = Join-Path $Dossier "bin"
@@ -12,6 +14,7 @@ function Trouver-Python {
         @{ Exe = "py"; Args = @("-3.13") },
         @{ Exe = "py"; Args = @("-3.12") },
         @{ Exe = "py"; Args = @("-3.11") },
+        @{ Exe = "py"; Args = @("-3.14") },
         @{ Exe = "python"; Args = @() }
     )
     foreach ($e in $essais) {
