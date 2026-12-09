@@ -8,13 +8,14 @@ import contextlib
 import json
 import os
 import re
+import ssl
 import subprocess
 import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
 
-from . import __version__, feed
+from . import __version__, feed, tls
 from .errors import HpError
 
 DEPOT = "catZero-Day/hpsync"
@@ -42,7 +43,7 @@ def derniere_version(timeout=15):
     """L'étiquette de la dernière version publiée (par exemple "v1.0.2")."""
     requete = urllib.request.Request(API, headers={"User-Agent": f"hpsync/{__version__}", "Accept": "application/vnd.github+json"})
     try:
-        with urllib.request.build_opener(feed._MemeHote).open(requete, timeout=timeout) as r:
+        with urllib.request.build_opener(feed._MemeHote, urllib.request.HTTPSHandler(context=tls.contexte())).open(requete, timeout=timeout) as r:
             corps = r.read(MAX_REPONSE + 1)
     except urllib.error.HTTPError as e:
         if e.code == 404:
@@ -51,7 +52,8 @@ def derniere_version(timeout=15):
             raise HpError("GitHub limite les requêtes, réessayez dans une heure") from None
         raise HpError(f"GitHub répond {e.code}") from None
     except (urllib.error.URLError, OSError, ValueError) as e:
-        raise HpError(f"GitHub injoignable ({type(getattr(e, 'reason', e)).__name__})") from None
+        raison = getattr(e, "reason", e)
+        raise HpError(f"GitHub injoignable ({tls.AIDE if isinstance(raison, ssl.SSLCertVerificationError) else type(raison).__name__})") from None
     if len(corps) > MAX_REPONSE:
         raise HpError("réponse de GitHub trop grosse, abandon")
     try:

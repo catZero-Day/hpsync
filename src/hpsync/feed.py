@@ -1,8 +1,9 @@
+import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import __version__, log
+from . import __version__, log, tls
 from .errors import HpError
 
 MAX_BYTES = 10 * 1024 * 1024
@@ -42,7 +43,7 @@ def _telecharger(url, etag, last_modified, timeout):
         req.add_header("If-None-Match", etag)
     if last_modified:
         req.add_header("If-Modified-Since", last_modified)
-    opener = urllib.request.build_opener(_MemeHote)
+    opener = urllib.request.build_opener(_MemeHote, urllib.request.HTTPSHandler(context=tls.contexte()))
     try:
         with opener.open(req, timeout=timeout) as r:
             body = r.read(MAX_BYTES + 1)
@@ -58,7 +59,8 @@ def _telecharger(url, etag, last_modified, timeout):
         raise
     except (urllib.error.URLError, OSError, ValueError) as e:
         raison = getattr(e, "reason", e)
-        raise HpError(f"flux injoignable ({masked(url)}) : {type(raison).__name__}") from None
+        detail = tls.AIDE if isinstance(raison, ssl.SSLCertVerificationError) else type(raison).__name__
+        raise HpError(f"flux injoignable ({masked(url)}) : {detail}") from None
     if len(body) > MAX_BYTES:
         raise HpError("flux trop gros, abandon")
     return body, meta

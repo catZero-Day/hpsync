@@ -3,6 +3,7 @@
 ## 1.0.0
 
 - Interface épurée : barre latérale claire, moins de texte, accueil réduit à l'essentiel.
+- Certificats du système pour le flux, la mise à jour et le mail (corrige SSLCertVerificationError sous macOS avec Python de python.org).
 - Mode clair, sombre ou système (page "Apparence"), appliqué sans redémarrer.
 - Page "Mots-clés" : ignorer les séances qui contiennent un mot (l'autre groupe d'un cours), avec aperçu.
 - Fonctionne sans réglage propre à une école : liens `webcal://`, flux sans codes de matière,

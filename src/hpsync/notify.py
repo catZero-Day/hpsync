@@ -14,7 +14,7 @@ import keyring
 import keyring.errors
 import platformdirs
 
-from . import log, message, secret, state
+from . import log, message, secret, state, tls
 from .errors import HpError
 
 SERVICE = "hpsync-smtp"
@@ -204,13 +204,15 @@ def courriel(notif, sujet, lignes, mdp=""):
     msg["From"] = adresse
     msg["To"] = cible
     msg.set_content("\n".join(nettoyer(ligne, 300) for ligne in lignes) + "\n")
-    contexte = ssl.create_default_context()
+    contexte = tls.contexte()
     mdp = mdp or mot_de_passe(notif)
     try:
         with smtplib.SMTP(SERVEUR_MAIL, PORT_MAIL, timeout=20) as s:
             s.starttls(context=contexte)
             s.login(adresse, mdp)
             s.send_message(msg)
+    except ssl.SSLCertVerificationError:
+        raise HpError(f"mail non envoyé : {tls.AIDE}") from None
     except (smtplib.SMTPException, OSError) as e:
         raise HpError(f"mail non envoyé : {type(e).__name__}") from None
 

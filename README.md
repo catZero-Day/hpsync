@@ -151,6 +151,10 @@ La configuration et l'historique sont conservés, le script indique comment les 
 (dossier de données de hpsync). Pour signaler un bug : onglet Issues du dépôt, sans jamais
 coller votre lien HyperPlanning.
 
+"Certificat du serveur refusé" : hpsync vérifie les serveurs avec les certificats de votre système.
+Vérifiez l'heure de l'ordinateur, puis un antivirus ou un réseau (école, VPN) qui inspecte le
+chiffrement : son certificat doit être installé dans le système.
+
 ## Tests
 
 ```
