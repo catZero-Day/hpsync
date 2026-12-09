@@ -65,8 +65,8 @@ def normaliser(data):
 def _url(data):
     bloc = data.get("feed")
     url = bloc.get("url", "") if isinstance(bloc, dict) else ""
-    if not isinstance(url, str) or not url.startswith("https://"):
-        raise HpError("le lien HyperPlanning est manquant ou ne commence pas par https://")
+    if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+        raise HpError("le lien HyperPlanning est manquant ou ne commence pas par https:// ou http://")
     return url
 
 

@@ -18,9 +18,11 @@ def test_erreur_reseau_ne_contient_pas_le_jeton():
     assert e.value.__cause__ is None
 
 
-def test_lien_http_refuse():
-    with pytest.raises(HpError):
-        config.from_dict({"feed": {"url": "http://hp.example.test/x"}})
+def test_lien_http_accepte_mais_pas_les_autres_schemas():
+    assert config.from_dict({"feed": {"url": "http://hp.example.test/x"}}).url.startswith("http://")
+    for mauvais in ("ftp://hp.example.test/x", "file:///etc/passwd", "hp.example.test/x", ""):
+        with pytest.raises(HpError):
+            config.from_dict({"feed": {"url": mauvais}})
 
 
 def test_sync_sans_nom_d_agenda_refuse():

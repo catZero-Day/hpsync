@@ -7,8 +7,8 @@ son flux iCal a le même format.
 
 ## Installation
 
-Python 3.11 ou plus récent est nécessaire. Sous Windows, installez-le depuis
-python.org en cochant "Add python.exe to PATH".
+Python 3.11 ou plus récent est nécessaire, à installer depuis python.org (macOS : l'installeur
+fournit aussi tkinter, pas besoin de Homebrew). Sous Windows, cochez "Add python.exe to PATH".
 
 Linux et macOS :
 
@@ -39,7 +39,9 @@ de notification : `sudo apt install libnotify-bin`.
 
    ![Copier l'adresse](docs/img/etape2-copier-adresse.png)
 
-Le lien contient `icalsecurise=`. C'est un secret : ne le publiez pas.
+Le lien contient `icalsecurise=`. C'est un secret : ne le publiez pas. Il peut commencer par
+`https://` ou `http://` ; avec `http://`, hpsync essaie d'abord `https://` et prévient s'il doit
+utiliser `http://` (le lien circule alors sans chiffrement).
 
 ## Utilisation
 

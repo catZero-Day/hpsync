@@ -62,13 +62,39 @@ def test_flux_trop_gros_est_refuse(serveur, monkeypatch):
         feed.fetch(url + "/gros")
 
 
-def test_redirection_vers_un_autre_hote_ou_en_clair_est_refusee(serveur):
+def test_redirection_vers_un_autre_hote_est_refusee(serveur):
     url, reponses = serveur
     reponses["/vers-ailleurs"] = (302, {"Location": "https://autre.invalid/x"}, b"")
-    reponses["/vers-http"] = (302, {"Location": url + "/edt"}, b"")
-    for chemin in ("/vers-ailleurs", "/vers-http"):
-        with pytest.raises(HpError, match="redirection"):
-            feed.fetch(url + chemin)
+    with pytest.raises(HpError, match="redirection"):
+        feed.fetch(url + "/vers-ailleurs")
+
+
+def test_lien_http_est_accepte_et_une_redirection_http_vers_http_aussi(serveur, capsys):
+    url, reponses = serveur
+    reponses["/vers-edt"] = (302, {"Location": url + "/edt"}, b"")
+    reponses["/edt"] = (200, {}, b"BEGIN:VCALENDAR")
+    corps, _ = feed.fetch(url + "/vers-edt")
+    assert corps == b"BEGIN:VCALENDAR"
+    assert "sans chiffrement" in capsys.readouterr().err  # https essayé d'abord, refusé, repli en http signalé
+
+
+def test_lien_http_essaie_https_d_abord(monkeypatch):
+    essais = []
+
+    def faux(url, etag, last_modified, timeout):
+        essais.append(url)
+        return b"ok", {}
+
+    monkeypatch.setattr(feed, "_telecharger", faux)
+    assert feed.fetch("http://hp.invalid/edt?icalsecurise=X") == (b"ok", {})
+    assert essais == ["https://hp.invalid/edt?icalsecurise=X"]
+
+
+def test_une_redirection_de_https_vers_http_est_refusee():
+    gestionnaire = feed._MemeHote()
+    requete = feed.urllib.request.Request("https://hp.invalid/a")
+    with pytest.raises(HpError, match="redirection"):
+        gestionnaire.redirect_request(requete, None, 302, "Found", {}, "http://hp.invalid/b")
 
 
 def test_serveur_injoignable_donne_une_erreur_claire_sans_jeton():

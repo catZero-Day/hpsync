@@ -2,6 +2,7 @@
 
 ## 1.0.0
 
+- Lien HyperPlanning en `http://` accepté (https essayé d'abord, avertissement sinon).
 - Nettoyage du flux iCal HyperPlanning, export en fichier `.ics` ou synchronisation CalDAV.
 - Fenêtre graphique (Linux, macOS, Windows), choix des cours, laboratoires, événements.
 - Statistiques : prochaine séance, examens, avancement, chevauchements.

@@ -24,7 +24,7 @@ done
 
 if [ -z "$PY" ]; then
     if [ "$(uname -s)" = "Darwin" ]; then
-        erreur "Python 3.11 ou plus récent est nécessaire. Installez-le depuis https://www.python.org/downloads/ ou avec : brew install python"
+        erreur "Python 3.11 ou plus récent est nécessaire. Téléchargez l'installeur macOS sur https://www.python.org/downloads/ (il inclut tkinter), installez-le, ouvrez un nouveau terminal, puis relancez ce script."
     fi
     erreur "Python 3.11 ou plus récent est nécessaire. Debian, Ubuntu : sudo apt install python3 python3-venv python3-tk"
 fi
@@ -60,7 +60,10 @@ esac
 if ! "$DOSSIER/bin/python" -c "import tkinter" 2>/dev/null; then
     echo "tkinter est absent : la fenêtre (hpsync gui) ne s'ouvrira pas, la ligne de commande marche."
     if [ "$(uname -s)" = "Darwin" ]; then
-        echo "  brew install python-tk"
+        echo "  Installez Python depuis https://www.python.org/downloads/ (il inclut tkinter), ouvrez un nouveau terminal, puis relancez ce script."
+        if command -v brew >/dev/null 2>&1; then
+            echo "  Ou avec Homebrew : brew install python-tk"
+        fi
     elif command -v apt >/dev/null 2>&1; then
         echo "  sudo apt install python3-tk"
     elif command -v dnf >/dev/null 2>&1; then

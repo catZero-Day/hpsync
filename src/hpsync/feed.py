@@ -2,7 +2,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import __version__
+from . import __version__, log
 from .errors import HpError
 
 MAX_BYTES = 10 * 1024 * 1024
@@ -18,12 +18,25 @@ def masked(url):
 class _MemeHote(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         old, new = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
-        if new.scheme != "https" or new.hostname != old.hostname:
+        # jamais vers un autre hôte, jamais de https vers http ; http vers http reste possible pour un lien en http
+        clair_permis = old.scheme == "http" and new.scheme == "http"
+        if new.hostname != old.hostname or (new.scheme != "https" and not clair_permis):
             raise HpError("redirection vers un autre hôte refusée")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def fetch(url, etag=None, last_modified=None, timeout=30):
+    """Télécharge le flux. Pour un lien en http, https est essayé d'abord : le lien contient un jeton secret,
+    qui ne doit circuler sans chiffrement que si le serveur n'offre rien d'autre."""
+    if url.startswith("http://"):
+        try:
+            return _telecharger("https://" + url[len("http://") :], etag, last_modified, min(timeout, 10))
+        except HpError:
+            log.warn("lien en http : le serveur n'accepte pas https, le lien secret circule sans chiffrement sur le réseau")
+    return _telecharger(url, etag, last_modified, timeout)
+
+
+def _telecharger(url, etag, last_modified, timeout):
     req = urllib.request.Request(url, headers={"User-Agent": f"hpsync/{__version__}"})
     if etag:
         req.add_header("If-None-Match", etag)

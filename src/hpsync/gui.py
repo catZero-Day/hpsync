@@ -1473,6 +1473,8 @@ class Fenetre:
         self.lien.set("")
         self._maj_info_lien()
         self._remplir_cours(lignes)
+        if url.startswith("http://"):
+            messagebox.showwarning("hpsync", "Ce lien commence par http:// : hpsync essaie d'abord https://. Si le serveur ne l'accepte pas, le lien secret circule sans chiffrement sur le réseau.")
         if self.app.configuree:
             self.message.set("Lien enregistré.")
         else:

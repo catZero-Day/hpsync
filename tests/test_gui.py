@@ -38,9 +38,9 @@ def test_charger_liste_les_cours_sans_renvoyer_le_lien(app):
     assert not app.configuree
 
 
-def test_lien_http_ou_vide_refuse(app):
+def test_lien_vide_ou_d_un_autre_type_refuse(app):
     with pytest.raises(HpError, match="https"):
-        gui.charger_flux(app, "http://hp.example.test/x")
+        gui.charger_flux(app, "ftp://hp.example.test/x")
     with pytest.raises(HpError, match="https"):
         gui.charger_flux(app, "")
 
@@ -243,7 +243,7 @@ def test_fenetre_refuse_zero_cours(ouvrir, app):
 
 def test_fenetre_lien_invalide_affiche_l_erreur(ouvrir, app):
     fen = ouvrir(app)
-    fen.lien.set("http://pas-https.example.test/x")
+    fen.lien.set("ftp://pas-http.example.test/x")
     fen._valider_lien()
     assert fen.page == "lien"
     fen.messagebox.showerror.assert_called_once()
@@ -651,3 +651,12 @@ def test_page_mise_a_jour_refus_de_l_utilisateur_n_installe_rien(ouvrir, app, tm
     fen.messagebox.askyesno.return_value = False
     monkeypatch.setattr(gui.maj, "installer", lambda e: pytest.fail("ne doit pas être appelé"))
     fen._installer_maj()
+
+
+def test_fenetre_lien_http_est_accepte_avec_un_avertissement(ouvrir, app):
+    fen = ouvrir(app)
+    fen.lien.set("http://hp.example.test/x?icalsecurise=FAUXJETON")
+    fen._valider_lien()
+    assert fen.page == "cours"
+    fen.messagebox.showwarning.assert_called_once()
+    assert "FAUXJETON" not in str(fen.messagebox.showwarning.call_args)
