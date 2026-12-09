@@ -423,7 +423,7 @@ def test_la_fenetre_a_un_onglet_statistiques(ouvrir, app, tmp_path):
     fen = ouvrir(gui.Appli(app.chemin))
     fen.page = "accueil"
     fen._maj_nav()
-    assert list(fen.nav) == ["accueil", "cours", "stats", "manuel", "alertes", "agenda", "lien"]
+    assert list(fen.nav) == ["accueil", "cours", "stats", "manuel", "alertes", "agenda", "lien", "maj"]
     assert "stats" in fen.pages
 
 
@@ -615,3 +615,39 @@ def test_une_seule_page_est_affichee_a_la_fois(ouvrir, app, tmp_path):
     fen._aller("agenda")
     assert fen.pages["agenda"].grid.called and not fen.pages["agenda"].grid_remove.called
     assert all(p.grid_remove.called and not p.grid.called for n, p in fen.pages.items() if n != "agenda")
+
+
+def test_page_mise_a_jour_propose_la_nouvelle_version_et_l_installe(ouvrir, app, tmp_path, monkeypatch):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    assert "maj" in fen.pages and fen.maj_tag is None
+    monkeypatch.setattr(gui.maj, "derniere_version", lambda: "v9.0.0")
+    monkeypatch.setattr(gui.maj, "installation_geree", lambda: True)
+    fen._verifier_maj()
+    assert fen.maj_etat.get() == "Nouvelle version disponible : 9.0.0" and fen.btn_maj.pack.called
+    fen.messagebox.askyesno.return_value = True
+    monkeypatch.setattr(gui.maj, "installer", lambda etiquette: etiquette.lstrip("v"))
+    fen._installer_maj()
+    assert fen.maj_etat.get() == "Version 9.0.0 installée." and "rouvrez" in fen.message.get()
+
+
+def test_page_mise_a_jour_a_jour_ou_installation_manuelle(ouvrir, app, tmp_path, monkeypatch):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    monkeypatch.setattr(gui.maj, "derniere_version", lambda: "v" + gui.__version__)
+    fen._verifier_maj()
+    assert fen.maj_etat.get() == "Vous avez la dernière version."
+    monkeypatch.setattr(gui.maj, "derniere_version", lambda: "v9.0.0")
+    monkeypatch.setattr(gui.maj, "installation_geree", lambda: False)
+    fen.btn_maj = MagicMock()  # le faux ttk rend le même objet pour tous les boutons
+    fen._verifier_maj()
+    assert "install" in fen.message.get() and not fen.btn_maj.pack.called
+
+
+def test_page_mise_a_jour_refus_de_l_utilisateur_n_installe_rien(ouvrir, app, tmp_path, monkeypatch):
+    installer(app, tmp_path)
+    fen = ouvrir(gui.Appli(app.chemin))
+    fen.maj_tag = "v9.0.0"
+    fen.messagebox.askyesno.return_value = False
+    monkeypatch.setattr(gui.maj, "installer", lambda e: pytest.fail("ne doit pas être appelé"))
+    fen._installer_maj()

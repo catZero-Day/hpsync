@@ -23,7 +23,7 @@ irm https://raw.githubusercontent.com/catZero-Day/hpsync/main/install.ps1 | iex
 ```
 
 Le script installe hpsync pour l'utilisateur courant, sans droits administrateur.
-Relancez-le pour mettre à jour.
+Pour mettre à jour : page "Mise à jour" de la fenêtre, ou relancez le script.
 
 Linux : la fenêtre demande tkinter (`sudo apt install python3-tk`). Pour les bulles
 de notification : `sudo apt install libnotify-bin`.
@@ -99,7 +99,9 @@ adresse Gmail ou henallux.be. Réglages dans la page "Alertes".
 - Les identifiants d'événements sont remplacés par une empreinte : le nom de l'étudiant
   n'est ni écrit dans le fichier exporté ni dans l'agenda.
 - Seuls les événements créés par hpsync sont supprimés de l'agenda.
-- Aucune télémétrie. Les seuls appels réseau vont à HyperPlanning et au serveur CalDAV.
+- Aucune télémétrie. Les appels réseau vont à HyperPlanning, au serveur CalDAV, à Gmail si
+  vous activez le mail, et à GitHub seulement quand vous cliquez sur "Vérifier" dans la page
+  "Mise à jour" (aucune donnée envoyée).
 
 ## Désinstaller
 

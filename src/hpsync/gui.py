@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import keyring.errors
 
-from . import activite, auto, cli, clean, config, courses, init, log, manual, notify, stats
+from . import __version__, activite, auto, cli, clean, config, courses, init, log, maj, manual, notify, stats
 from .errors import HpError
 
 try:
@@ -540,6 +540,8 @@ class Fenetre:
         self.mdp = tk.StringVar()
         self.sortie_utilisee = False
         self.message = tk.StringVar()
+        self.maj_etat = tk.StringVar(value="Cliquez sur Vérifier pour chercher une nouvelle version.")
+        self.maj_tag = None
         self.al_bulle = tk.BooleanVar(value=True)
         self.al_son = tk.BooleanVar(value=True)
         self.al_mail = tk.BooleanVar(value=False)
@@ -572,6 +574,7 @@ class Fenetre:
             "alertes": self._page_alertes(),
             "agenda": self._page_agenda(),
             "lien": self._page_lien(),
+            "maj": self._page_maj(),
         }
         ttk.Label(self.contenu, textvariable=self.statut, style="Sous.TLabel").grid(row=1, column=0, sticky="w", pady=(8, 0))
 
@@ -669,16 +672,16 @@ class Fenetre:
         self.lateral.columnconfigure(0, weight=1)
         tk.Label(self.lateral, text="hpsync", bg=LATERAL, fg="#ffffff", font=self.polices["titre"], anchor="w", padx=28, pady=28).grid(row=0, column=0, sticky="ew")
         self.nav = {}
-        for nom in ("accueil", "cours", "stats", "manuel", "alertes", "agenda", "lien"):
+        for nom in ("accueil", "cours", "stats", "manuel", "alertes", "agenda", "lien", "maj"):
             lab = tk.Label(self.lateral, bg=LATERAL, fg=LAT_TEXTE, anchor="w", padx=28, pady=14, font="TkDefaultFont")
             lab.bind("<Button-1>", lambda e, n=nom: self._nav(n))
             self.nav[nom] = lab
 
     def _maj_nav(self):
         configuree = self.app.configuree
-        ordre = ["accueil", "cours", "stats", "manuel", "alertes", "agenda", "lien"] if configuree else ["lien", "cours", "agenda"]
+        ordre = ["accueil", "cours", "stats", "manuel", "alertes", "agenda", "lien", "maj"] if configuree else ["lien", "cours", "agenda"]
         textes = (
-            {"accueil": "Accueil", "cours": "Mes cours", "stats": "Statistiques", "manuel": "Cours ajoutés", "alertes": "Alertes", "agenda": "Agenda", "lien": "Lien"}
+            {"accueil": "Accueil", "cours": "Mes cours", "stats": "Statistiques", "manuel": "Cours ajoutés", "alertes": "Alertes", "agenda": "Agenda", "lien": "Lien", "maj": "Mise à jour"}
             if configuree
             else {"lien": "1   Lien", "cours": "2   Cours", "agenda": "3   Agenda"}
         )
@@ -751,6 +754,57 @@ class Fenetre:
         self.btn_lien.pack()
         self.actions += [self.btn_lien]
         return p
+
+    def _page_maj(self):
+        p = self._page("Mise à jour", "Cherche une nouvelle version de hpsync sur GitHub, seulement quand vous cliquez sur Vérifier.")
+        ttk.Label(p, text=f"Version installée : {__version__}", style="Section.TLabel").grid(row=2, column=0, sticky="w", pady=(20, 0))
+        ttk.Label(p, textvariable=self.maj_etat).grid(row=3, column=0, sticky="w", pady=(8, 0))
+        self.lien_maj = ttk.Label(p, text="Voir les nouveautés", style="Lien.TLabel", cursor="hand2")
+        self.lien_maj.bind("<Button-1>", lambda e: self.maj_tag and webbrowser.open(maj.page_de_la_version(self.maj_tag)))
+        boutons = ttk.Frame(p)
+        boutons.grid(row=5, column=0, sticky="w", pady=(16, 0))
+        self.btn_verifier = ttk.Button(boutons, text="Vérifier", command=self._verifier_maj)
+        self.btn_verifier.pack(side="left", padx=(0, 10))
+        self.btn_maj = ttk.Button(boutons, text="Mettre à jour", style="Accent.TButton", command=self._installer_maj)
+        ttk.Label(p, textvariable=self.message, style="Ok.TLabel", wraplength=700).grid(row=6, column=0, sticky="w", pady=(12, 0))
+        self.actions.append(self.btn_verifier)
+        return p
+
+    def _verifier_maj(self):
+        if self.occupe:
+            return
+        self.btn_maj.pack_forget()
+        self.lien_maj.grid_remove()
+        self.message.set("")
+        self.maj_etat.set("Recherche...")
+        self._en_fond(maj.derniere_version, self._apres_verification, lambda e: self.maj_etat.set("Vérification impossible.") or False)
+
+    def _apres_verification(self, etiquette):
+        self.maj_tag = etiquette
+        if not maj.plus_recente(__version__, etiquette):
+            self.maj_etat.set("Vous avez la dernière version.")
+            return
+        self.maj_etat.set(f"Nouvelle version disponible : {etiquette.lstrip('v')}")
+        self.lien_maj.grid(row=4, column=0, sticky="w", pady=(4, 0))
+        if maj.installation_geree():
+            self.btn_maj.pack(side="left")
+        else:
+            self.message.set(f"Pour mettre à jour, relancez le script d'installation :\n{maj.commande_manuelle()}")
+
+    def _installer_maj(self):
+        if self.occupe or not self.maj_tag:
+            return
+        if not messagebox.askyesno("hpsync", f"Installer la version {self.maj_tag.lstrip('v')} ?\nhpsync devra ensuite être fermé puis rouvert."):
+            return
+        etiquette = self.maj_tag
+        self.maj_etat.set("Installation en cours, cela peut prendre une minute...")
+        self._en_fond(lambda: maj.installer(etiquette), self._apres_installation, lambda e: self.maj_etat.set("Installation échouée.") or False)
+
+    def _apres_installation(self, installee):
+        self.btn_maj.pack_forget()
+        self.lien_maj.grid_remove()
+        self.maj_etat.set(f"Version {installee} installée.")
+        self.message.set("Fermez puis rouvrez hpsync pour l'utiliser.")
 
     def _maj_info_lien(self):
         self.info_lien.set("Lien enregistré. Laissez vide pour le garder." if self.lien_stocke else "")
