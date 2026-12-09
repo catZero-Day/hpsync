@@ -399,9 +399,6 @@ def tableau_de_bord(app, frequence="", maintenant=None):
         "derniere": quand,
         "etat": etat,
         "detail": detail,
-        "passages": str(journal["total"]),
-        "erreurs": journal["erreurs"],
-        "changements": str(journal["changements"]),
         "dernier_changement": depuis(changement["date"], maintenant) if changement else "aucun",
         "options": options,
         "derniers": journal["derniers"][:8],
@@ -524,6 +521,7 @@ class Fenetre:
         self.premiere = False
         self.photos = []
         self.actions = []
+        self.noms_options, self.valeurs_options = [], []
         self.racine = tk.Tk()
         self.compact = self.racine.winfo_screenheight() < 900
         self.racine.title("hpsync")
@@ -1266,7 +1264,7 @@ class Fenetre:
         p = self._page("Tableau de bord")
         tuiles = ttk.Frame(p)
         tuiles.grid(row=2, column=0, sticky="ew", pady=(16, 0))
-        for i, (nom, titre) in enumerate((("derniere", "Dernier passage"), ("changement", "Dernier changement"), ("changements", "Au total"), ("passages", "Passages"))):
+        for i, (nom, titre) in enumerate((("derniere", "Dernier passage"), ("changement", "Dernier changement"))):
             self.tuiles[nom] = self._tuile(tuiles, i, titre)
 
         boutons = ttk.Frame(p)
@@ -1369,9 +1367,11 @@ class Fenetre:
         self.statut.set("En cours..." if self.occupe else "")
         self.racine.configure(cursor="watch" if self.occupe else "")
 
-    def _en_fond(self, travail, suite, sur_erreur=None):
-        self.occupe = True
-        self._etat_boutons()
+    def _en_fond(self, travail, suite, sur_erreur=None, bloquer=True):
+        """Travail hors du fil de la fenêtre. bloquer=False : lecture rapide qui ne grise pas les boutons."""
+        if bloquer:
+            self.occupe = True
+            self._etat_boutons()
         resultat = queue.Queue()
 
         def tache():
@@ -1388,8 +1388,9 @@ class Fenetre:
             except queue.Empty:
                 self.racine.after(100, sonder)
                 return
-            self.occupe = False
-            self._etat_boutons()
+            if bloquer:
+                self.occupe = False
+                self._etat_boutons()
             if etat == "ok":
                 suite(valeur)
             elif not (sur_erreur and sur_erreur(valeur)):
@@ -1563,17 +1564,21 @@ class Fenetre:
         self.tuiles["derniere"][1].set(f"{t['etat']}, {t['detail']}")
         self.tuiles["changement"][0].set(t["dernier_changement"])
         self.tuiles["changement"][1].set("")
-        self.tuiles["changements"][0].set(t["changements"])
-        self.tuiles["changements"][1].set("séances touchées depuis le début")
-        self.tuiles["passages"][0].set(t["passages"])
-        self.tuiles["passages"][1].set(f"dont {t['erreurs']} échec{'s' if t['erreurs'] > 1 else ''}" if t["erreurs"] else "aucun échec")
-        for enfant in self.options.winfo_children():
-            enfant.destroy()
-        moitie = (len(t["options"]) + 1) // 2
-        for i, (nom, valeur) in enumerate(t["options"]):
-            ligne, colonne = i % moitie, 0 if i < moitie else 2
-            ttk.Label(self.options, text=nom, style="Sous.TLabel").grid(row=ligne, column=colonne, sticky="w", padx=(0 if colonne == 0 else 28, 12))
-            ttk.Label(self.options, text=valeur).grid(row=ligne, column=colonne + 1, sticky="w")
+        noms = [nom for nom, _ in t["options"]]
+        if noms != self.noms_options:  # les libellés ne sont recréés que si la liste change, pas à chaque rafraîchissement
+            for enfant in self.options.winfo_children():
+                enfant.destroy()
+            self.noms_options, self.valeurs_options = noms, []
+            moitie = (len(noms) + 1) // 2
+            for i, nom in enumerate(noms):
+                ligne, colonne = i % moitie, 0 if i < moitie else 2
+                ttk.Label(self.options, text=nom, style="Sous.TLabel").grid(row=ligne, column=colonne, sticky="w", padx=(0 if colonne == 0 else 28, 12))
+                etiquette = ttk.Label(self.options)
+                etiquette.grid(row=ligne, column=colonne + 1, sticky="w")
+                self.valeurs_options.append(etiquette)
+        for etiquette, (_, valeur) in zip(self.valeurs_options, t["options"]):
+            if etiquette.cget("text") != valeur:
+                etiquette.configure(text=valeur)
 
     def _maj_accueil(self):
         sync = self.app.data.get("output", {}).get("mode") == "sync"
@@ -1606,21 +1611,26 @@ class Fenetre:
         self.sortie.configure(state="disabled")
 
     def _rafraichir_auto(self):
-        try:
-            minutes = auto.etat()
-        except HpError as e:
-            self.auto_actif.set(False)
-            self.auto_texte = ""
-            self.auto_statut.set(str(e))
-            return
+        # Interroger le planificateur lance un programme (schtasks sous Windows, jusqu'à une seconde) :
+        # on le fait hors du fil de la fenêtre pour qu'elle ne se fige pas.
+        self._en_fond(auto.etat, self._appliquer_auto, self._erreur_auto, bloquer=False)
+
+    def _erreur_auto(self, erreur):
+        self.auto_actif.set(False)
+        self.auto_texte = ""
+        self.auto_statut.set(str(erreur))
+        return True
+
+    def _appliquer_auto(self, minutes):
         self.auto_actif.set(minutes is not None)
         if minutes:
             for m, nom in auto.FREQUENCES:
                 if m == minutes:
                     self.freq.set(nom)
-        self.auto_texte = auto.decrire(minutes) if minutes else ""
-        self.auto_statut.set("Désactivée" if minutes is None else "Activée" + (f", {auto.decrire(minutes)}" if minutes else ""))
-        self._remplir_tableau()
+        ancien, self.auto_texte = self.auto_texte, auto.decrire(minutes) if minutes else ""
+        self.auto_statut.set("Désactivée" if minutes is None else "Activée")  # la fréquence est déjà dans la liste à côté
+        if self.auto_texte != ancien:
+            self._remplir_tableau()
 
     def _auto_basculer(self):
         if self.auto_actif.get():

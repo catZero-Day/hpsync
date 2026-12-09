@@ -85,8 +85,8 @@ def test_chaque_passage_est_note_dans_le_journal_d_activite(env):
     lancer()
     j = activite.lire()
     assert [e["etat"] for e in j["derniers"]] == ["inchange", "premier"]
-    assert j["derniers"][1]["crees"] == 10 and j["derniers"][1]["evenements"] == 10 and j["changements"] == 0
-    assert j["erreurs"] == 0 and j["total"] == 2
+    assert j["derniers"][1]["crees"] == 10 and j["derniers"][1]["evenements"] == 10
+    assert j["dernier_changement"] is None and len(j["derniers"]) == 2
 
 
 def test_un_echec_est_note_puis_relance_l_erreur(env, tmp_path):
@@ -99,7 +99,7 @@ def test_un_echec_est_note_puis_relance_l_erreur(env, tmp_path):
     with pytest.raises(HpError):
         lancer()
     j = activite.lire()
-    assert j["erreurs"] == 1 and j["dernier"]["etat"] == "erreur" and "agenda" in j["dernier"]["message"]
+    assert j["dernier"]["etat"] == "erreur" and "agenda" in j["dernier"]["message"]
 
 
 def test_une_simulation_n_est_pas_notee(env, tmp_path):
@@ -108,4 +108,4 @@ def test_une_simulation_n_est_pas_notee(env, tmp_path):
     _, ecrire, _ = env
     ecrire(TOUT, "[]")
     cli.cmd_sync(Namespace(config=str(tmp_path / "config.toml"), dry_run=True, force=False, verbose=False))
-    assert activite.lire()["total"] == 0
+    assert activite.lire()["derniers"] == []

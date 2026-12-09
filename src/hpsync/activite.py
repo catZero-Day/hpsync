@@ -16,14 +16,15 @@ def fichier():
 
 
 def _vide():
-    return {"total": 0, "erreurs": 0, "changements": 0, "dernier": None, "dernier_changement": None, "derniers": []}
+    return {"dernier": None, "dernier_changement": None, "derniers": []}
 
 
 def lire():
     try:
         donnees = json.loads(fichier().read_text(encoding="utf-8"))
         if isinstance(donnees, dict):
-            return {**_vide(), **donnees}
+            vide = _vide()  # les anciens compteurs (total, erreurs, changements) sont abandonnés
+            return {k: donnees.get(k, v) for k, v in vide.items()}
     except (OSError, ValueError):
         pass
     return _vide()
@@ -43,13 +44,8 @@ def enregistrer(mode, resultat):
         "message": str(resultat.get("message", ""))[:200],
     }
     donnees = lire()
-    donnees["total"] += 1
     donnees["dernier"] = entree
-    if entree["etat"] == "erreur":
-        donnees["erreurs"] += 1
-    elif entree["etat"] == "ok":
-        donnees["changements"] += entree["crees"] + entree["modifies"] + entree["supprimes"]
-        if entree["crees"] + entree["modifies"] + entree["supprimes"]:
-            donnees["dernier_changement"] = entree
+    if entree["etat"] == "ok" and entree["crees"] + entree["modifies"] + entree["supprimes"]:
+        donnees["dernier_changement"] = entree
     donnees["derniers"] = ([entree] + donnees["derniers"])[:MAX_DERNIERS]
     state.write_atomic(fichier(), json.dumps(donnees, ensure_ascii=False, indent=1).encode())

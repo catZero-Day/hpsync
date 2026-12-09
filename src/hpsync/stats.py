@@ -112,15 +112,18 @@ def _attention(seances, aujourdhui):
 
 def _examens(seances, aujourdhui, cfg):
     """Les examens à venir, avec le compte à rebours, la dernière séance du cours avant l'examen et l'écart avec l'examen précédent."""
-    passes = [x for x in seances if not est_examen(x.ev)]
+    par_nom = defaultdict(list)  # début des séances de cours, par matière
+    for x in seances:
+        if not est_examen(x.ev):
+            par_nom[x.nom].append(x.debut)
     sortie, precedent = [], None
     for x in seances:
         if x.debut.date() < aujourdhui or not est_examen(x.ev):
             continue
         ligne = _examen(x.ev, x.debut, x.nom, cfg)
-        avant = [y.debut.date() for y in passes if y.nom == x.nom and y.debut < x.debut]
+        avant = max((d for d in par_nom[x.nom] if d < x.debut), default=None)
         ligne["jours_restants"] = (x.debut.date() - aujourdhui).days
-        ligne["derniere_seance"] = max(avant).isoformat() if avant else ""
+        ligne["derniere_seance"] = avant.date().isoformat() if avant else ""
         ligne["ecart"] = (x.debut.date() - precedent).days if precedent else None
         precedent = x.debut.date()
         sortie.append(ligne)

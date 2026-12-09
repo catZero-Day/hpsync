@@ -15,22 +15,21 @@ def gardes(avant, cfg):
 # journal d'activité
 
 
-def test_journal_vide_puis_compteurs():
-    assert activite.lire()["total"] == 0 and activite.lire()["dernier"] is None
+def test_journal_vide_puis_dernieres_entrees():
+    assert activite.lire()["derniers"] == [] and activite.lire()["dernier"] is None
     activite.enregistrer("sync", {"etat": "ok", "crees": 2, "modifies": 1, "supprimes": 0, "evenements": 40, "duree": 1.234})
     activite.enregistrer("sync", {"etat": "inchange", "evenements": 40})
     activite.enregistrer("sync", {"etat": "erreur", "message": "authentification CalDAV refusée"})
     j = activite.lire()
-    assert j["total"] == 3 and j["erreurs"] == 1 and j["changements"] == 3
     assert j["dernier"]["etat"] == "erreur" and j["dernier_changement"]["crees"] == 2
     assert [e["etat"] for e in j["derniers"]] == ["erreur", "inchange", "ok"]
 
 
-def test_premier_passage_et_reparation_ne_comptent_pas_comme_changements():
+def test_premier_passage_et_reparation_ne_sont_pas_un_changement():
     activite.enregistrer("sync", {"etat": "premier", "crees": 120})
     activite.enregistrer("sync", {"etat": "repare", "crees": 3})
     j = activite.lire()
-    assert j["changements"] == 0 and j["dernier_changement"] is None and j["total"] == 2
+    assert j["dernier_changement"] is None and len(j["derniers"]) == 2
 
 
 def test_journal_limite_et_fichier_abime():
@@ -38,7 +37,12 @@ def test_journal_limite_et_fichier_abime():
         activite.enregistrer("sync", {"etat": "inchange"})
     assert len(activite.lire()["derniers"]) == activite.MAX_DERNIERS
     activite.fichier().write_text("pas du json")
-    assert activite.lire()["total"] == 0
+    assert activite.lire()["derniers"] == []
+
+
+def test_anciens_compteurs_du_journal_sont_ignores():
+    activite.fichier().write_text('{"total": 9, "erreurs": 2, "changements": 4, "derniers": []}')
+    assert set(activite.lire()) == {"dernier", "dernier_changement", "derniers"}
 
 
 # statistiques

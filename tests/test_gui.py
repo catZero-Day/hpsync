@@ -193,7 +193,7 @@ def ouvrir(monkeypatch):
     def construire(app):
         fen = gui.Fenetre(app)
 
-        def direct(travail, suite, sur_erreur=None):
+        def direct(travail, suite, sur_erreur=None, bloquer=True):
             try:
                 resultat = travail()
             except HpError as e:
@@ -291,7 +291,7 @@ def test_fenetre_active_la_mise_a_jour_automatique(ouvrir, app, tmp_path, monkey
     fen.freq.set("Toutes les 2 heures")
     fen.auto_actif.set(True)
     fen._auto_basculer()
-    assert appels == [120] and fen.auto_statut.get() == "Activée, toutes les 2 heures"
+    assert appels == [120] and fen.auto_statut.get() == "Activée" and fen.auto_texte == "toutes les 2 heures"
     fen.auto_actif.set(False)
     fen._auto_basculer()
     assert fen.auto_statut.get() == "Désactivée"
@@ -383,7 +383,7 @@ def test_la_liste_du_flux_porte_le_nombre_de_seances(app):
 def test_tableau_de_bord_sans_historique(app, tmp_path):
     installer(app, tmp_path)
     t = gui.tableau_de_bord(app)
-    assert t["derniere"] == "jamais" and t["passages"] == "0" and t["dernier_changement"] == "aucun"
+    assert t["derniere"] == "jamais" and t["dernier_changement"] == "aucun"
     options = dict(t["options"])
     assert options["Bulle"] == "activée" and options["Mail"] == "désactivée"
     assert options["Cours suivis"] == str(len(app.data["filter"]["include"]))
@@ -395,7 +395,7 @@ def test_tableau_de_bord_apres_des_passages(app, tmp_path):
     activite.enregistrer("export", {"etat": "ok", "crees": 1, "modifies": 2, "supprimes": 0})
     activite.enregistrer("export", {"etat": "erreur", "message": "lien refusé"})
     t = gui.tableau_de_bord(app)
-    assert t["passages"] == "2" and t["erreurs"] == 1 and t["changements"] == "3"
+    assert "passages" not in t and "changements" not in t
     assert t["etat"] == "Échec" and t["detail"] == "lien refusé" and t["derniere"] == "à l'instant"
     assert t["dernier_changement"] == "à l'instant"
 
@@ -453,9 +453,8 @@ def test_actualiser_les_statistiques_recharge_l_horaire(ouvrir, app, tmp_path, m
 def test_tableau_de_bord_de_la_fenetre_se_met_a_jour_apres_un_passage(ouvrir, app, tmp_path):
     installer(app, tmp_path)
     fen = ouvrir(gui.Appli(app.chemin))
-    assert fen.tuiles["derniere"][0].get() == "jamais" and fen.tuiles["passages"][0].get() == "0"
+    assert fen.tuiles["derniere"][0].get() == "jamais"
     fen._lancer(False)
-    assert fen.tuiles["passages"][0].get() == "1"
     assert fen.tuiles["derniere"][0].get() == "à l'instant"
     assert "Première synchronisation" in fen.tuiles["derniere"][1].get() or "Mise à jour réussie" in fen.tuiles["derniere"][1].get()
 
