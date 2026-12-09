@@ -1,4 +1,8 @@
 # Desinstalle hpsync (Windows). La configuration et l'historique sont conserves.
+
+# Certains environnements (GitHub Actions) lancent PowerShell en mode "Stop" : le moindre message d'erreur
+# d'un programme (schtasks sans tache, par exemple) arreterait alors le script.
+$ErrorActionPreference = "Continue"
 $Dossier = Join-Path $env:LOCALAPPDATA "hpsync-app"
 $Bin = Join-Path $Dossier "bin"
 $Exe = Join-Path $Dossier "venv\Scripts\hpsync.exe"

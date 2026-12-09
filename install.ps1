@@ -2,6 +2,10 @@
 # Relancer le script met hpsync a jour.
 # Les messages sont sans accent : PowerShell 5.1 lit mal l'UTF-8 sans BOM.
 
+# Certains environnements (GitHub Actions) lancent PowerShell en mode "Stop" : le moindre message d'erreur
+# d'un programme (schtasks sans tache, par exemple) arreterait alors le script.
+$ErrorActionPreference = "Continue"
+
 # HPSYNC_REF : une version precise (par exemple v1.0.0) au lieu de la derniere (main).
 $Ref = if ($env:HPSYNC_REF) { $env:HPSYNC_REF } else { "main" }
 $Source = if ($env:HPSYNC_SOURCE) { $env:HPSYNC_SOURCE } else { "https://github.com/catZero-Day/hpsync/archive/$Ref.zip" }
