@@ -487,23 +487,56 @@ def _nombre(v):
     return f"{v:g}".replace(".", ",")
 
 
-def avancement(canevas, lignes, largeur=None):
-    """Une barre par cours : la part des heures déjà faites."""
+PAS_BARRE = 38  # hauteur d'une ligne du graphique d'avancement
+EPAISSEUR = 10  # épaisseur d'une barre
+ECART = 24  # espace entre le nom, la barre et les chiffres
+
+
+def _tronque(texte, place, mesure):
+    """Le texte, raccourci avec des points de suspension s'il dépasse la place."""
+    if mesure(texte) <= place:
+        return texte
+    while texte and mesure(texte + "\u2026") > place:
+        texte = texte[:-1]
+    return texte.rstrip() + "\u2026"
+
+
+def _barre(canevas, x0, x1, y, couleur):
+    """Une barre aux bouts arrondis, d'au moins son épaisseur."""
+    rayon = EPAISSEUR // 2
+    x1 = max(x1, x0 + EPAISSEUR)
+    canevas.create_line(x0 + rayon, y, x1 - rayon, y, width=EPAISSEUR, fill=couleur, capstyle="round")
+
+
+def avancement(canevas, lignes, largeur=None, mesure=None):
+    """Une barre par cours : le nom à gauche, la part des heures déjà faites au milieu, les chiffres alignés à droite.
+    mesure : largeur en pixels d'un texte (celle de la police de la fenêtre par défaut)."""
     canevas.delete("all")
     if not lignes:
         return
     largeur = largeur or GRAPH_L
-    gauche, droite, pas = 330, 280, 34
-    fin = max(largeur - droite, gauche + 60)
+    brut = mesure or tkfont.nametofont("TkDefaultFont").measure
+
+    def px(texte):
+        return int(brut(texte))
+
+    heures = [f"{_nombre(c['faites'])} / {_nombre(c['heures'])} h" for c in lignes]
+    pourcents = [f"{c['pct']} %" for c in lignes]
+    larg_h, larg_p = max(px(t) for t in heures), max(px(t) for t in pourcents)
+    larg_nom = min(max(px(c["nom"]) for c in lignes), max(largeur * 2 // 5, 120))
+    x0 = larg_nom + ECART
+    x_h = largeur - larg_p - ECART // 2  # bord droit des heures
+    x1 = max(x_h - larg_h - ECART, x0 + 60)  # fin de la piste
     for i, c in enumerate(lignes):
-        y = 10 + i * pas
-        nom = c["nom"] if len(c["nom"]) <= 30 else c["nom"][:29] + "\u2026"
-        canevas.create_text(0, y + 10, text=nom, anchor="w", fill=C.texte, font="TkDefaultFont")
-        canevas.create_rectangle(gauche, y, fin, y + 20, fill=C.passe, outline="")
+        y = 20 + i * PAS_BARRE
+        canevas.create_text(0, y, text=_tronque(c["nom"], larg_nom, px), anchor="w", fill=C.texte, font="TkDefaultFont")
+        _barre(canevas, x0, x1, y, C.passe)
         if c["pct"]:
-            canevas.create_rectangle(gauche, y, gauche + (fin - gauche) * c["pct"] / 100, y + 20, fill=C.vert if c["pct"] >= 100 else C.bleu, outline="")
-        canevas.create_text(fin + 12, y + 10, text=f"{_nombre(c['faites'])} / {_nombre(c['heures'])} h   {c['pct']} %", anchor="w", fill=C.gris, font="TkDefaultFont")
-    canevas.configure(height=len(lignes) * pas + 16)
+            fait = x0 + (x1 - x0) * min(c["pct"], 100) / 100
+            _barre(canevas, x0, fait, y, C.vert if c["pct"] >= 100 else C.bleu)
+        canevas.create_text(x_h, y, text=heures[i], anchor="e", fill=C.gris, font="TkDefaultFont")
+        canevas.create_text(largeur, y, text=pourcents[i], anchor="e", fill=C.vert if c["pct"] >= 100 else C.texte, font="TkDefaultFont")
+    canevas.configure(height=len(lignes) * PAS_BARRE + 16)
 
 
 def dans(minutes, en_cours=False):

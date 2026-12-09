@@ -565,13 +565,101 @@ def test_dans():
     assert gui.dans(24 * 60) == "dans 1 jour" and gui.dans(4 * 24 * 60 + 30) == "dans 4 jours"
 
 
-def test_avancement_dessine_sans_donnees_et_avec_donnees():
-    canevas = MagicMock()
-    gui.avancement(canevas, [])
-    assert not canevas.create_rectangle.called
-    gui.avancement(canevas, [{"nom": "Algo", "heures": 8.0, "faites": 4.0, "pct": 50}], 800)
-    assert any("4 / 8 h   50 %" in str(c) for c in canevas.create_text.call_args_list)
-    canevas.configure.assert_called_with(height=50)
+class Toile:
+    """Une toile qui note ce qu'on y dessine."""
+
+    def __init__(self):
+        self.textes, self.traits, self.hauteur = [], [], None
+
+    def delete(self, *_):
+        self.textes, self.traits = [], []
+
+    def create_text(self, x, y, **options):
+        self.textes.append((x, y, options))
+
+    def create_line(self, x0, y0, x1, y1, **options):
+        self.traits.append((x0, x1, y0, options))
+
+    def configure(self, **options):
+        self.hauteur = options.get("height", self.hauteur)
+
+
+def _sept_pixels_par_lettre(texte):
+    return 7 * len(texte)
+
+
+COURS_AVANCEMENT = [
+    {"nom": "Sécurité applicative", "heures": 45.8, "faites": 39.0, "pct": 85},
+    {"nom": "Un intitulé de cours vraiment beaucoup trop long pour la colonne des noms", "heures": 7.3, "faites": 5.5, "pct": 75},
+    {"nom": "Terminé", "heures": 2.0, "faites": 2.0, "pct": 100},
+    {"nom": "Pas commencé", "heures": 2.0, "faites": 0.0, "pct": 0},
+]
+
+
+def _avancement(largeur=1000, lignes=COURS_AVANCEMENT):
+    toile = Toile()
+    gui.avancement(toile, lignes, largeur, _sept_pixels_par_lettre)
+    return toile
+
+
+def test_avancement_sans_donnees_ne_dessine_rien():
+    toile = Toile()
+    gui.avancement(toile, [], 800, _sept_pixels_par_lettre)
+    assert toile.textes == [] and toile.traits == [] and toile.hauteur is None
+
+
+def test_avancement_garde_la_colonne_des_noms_et_raccourcit_les_longs_intitules():
+    toile = _avancement()
+    noms = [t for x, y, t in toile.textes if x == 0]
+    assert [n["text"] for n in noms][0] == "Sécurité applicative"
+    long = noms[1]["text"]
+    assert long.endswith("\u2026") and 7 * len(long) <= 400  # pas plus de 40 % de la largeur
+    pistes = [x0 for x0, _x1, _y, o in toile.traits if o["fill"] == gui.C.passe]
+    assert len(set(pistes)) == 1  # toutes les barres partent du même point
+    assert pistes[0] > max(7 * len(n["text"]) for n in noms)  # et après le nom le plus large
+
+
+def test_avancement_aligne_les_chiffres_a_droite():
+    toile = _avancement()
+    heures = [(x, o) for x, y, o in toile.textes if " / " in o["text"]]
+    pourcents = [(x, o) for x, y, o in toile.textes if o["text"].endswith(" %")]
+    assert len(heures) == len(pourcents) == 4
+    assert {x for x, _ in pourcents} == {1000} and {o["anchor"] for _, o in pourcents + heures} == {"e"}
+    assert len({x for x, _ in heures}) == 1 and heures[0][0] < 1000
+    fins_de_piste = {x1 for _x0, x1, _y, o in toile.traits if o["fill"] == gui.C.passe}
+    assert max(fins_de_piste) < heures[0][0] - 7 * len("39 / 45,8 h")  # la barre ne touche jamais les chiffres
+
+
+def test_avancement_colore_le_termine_et_n_affiche_rien_pour_zero():
+    toile = _avancement()
+    couleurs = [o["fill"] for _x0, _x1, _y, o in toile.traits]
+    assert couleurs.count(gui.C.passe) == 4  # une piste par cours
+    assert couleurs.count(gui.C.bleu) == 2 and couleurs.count(gui.C.vert) == 1  # 85 % et 75 % en bleu, 100 % en vert, 0 % sans remplissage
+
+
+def test_avancement_remplit_la_part_faite_sans_depasser_la_piste():
+    toile = _avancement(lignes=[{"nom": "A", "heures": 8.0, "faites": 4.0, "pct": 50}, {"nom": "B", "heures": 100.0, "faites": 1.0, "pct": 1}, {"nom": "C", "heures": 2.0, "faites": 3.0, "pct": 150}])
+    pistes = [t for t in toile.traits if t[3]["fill"] == gui.C.passe]
+    remplis = [t for t in toile.traits if t[3]["fill"] != gui.C.passe]
+    rayon = gui.EPAISSEUR // 2
+    debut, fin = pistes[0][0], pistes[0][1]
+    moitie = remplis[0][1]
+    assert abs((moitie + rayon) - (debut - rayon + (fin - debut + 2 * rayon) / 2)) < 2  # la moitié de la piste, aux bouts arrondis près
+    assert remplis[1][1] - remplis[1][0] >= 0  # 1 % reste visible
+    assert all(r[1] <= p[1] for r, p in zip(remplis, pistes, strict=True))  # même 150 % ne dépasse pas la piste
+
+
+def test_avancement_s_adapte_a_la_largeur_et_a_la_hauteur():
+    etroit, large = _avancement(700), _avancement(1600)
+    fin = lambda toile: max(x1 for _x0, x1, _y, o in toile.traits if o["fill"] == gui.C.passe)  # noqa: E731
+    assert fin(large) > fin(etroit)
+    assert large.hauteur == len(COURS_AVANCEMENT) * gui.PAS_BARRE + 16
+
+
+def test_avancement_tient_dans_une_fenetre_tres_etroite():
+    toile = _avancement(200)  # ne plante pas, la piste garde une longueur minimale
+    pistes = [(x0, x1) for x0, x1, _y, o in toile.traits if o["fill"] == gui.C.passe]
+    assert all(x1 - x0 >= 60 - gui.EPAISSEUR for x0, x1 in pistes)
 
 
 def test_nettete_windows_ne_fait_rien_ailleurs_et_ne_plante_pas(monkeypatch):
